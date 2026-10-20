@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SchoolCRM.Api/SchoolCRM.Api.csproj" />
+    <Project Path="src/SchoolCRM.Application/SchoolCRM.Application.csproj" />
+    <Project Path="src/SchoolCRM.Domain/SchoolCRM.Domain.csproj" />
+    <Project Path="src/SchoolCRM.Infrastructure/SchoolCRM.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SchoolCRM.IntegrationTests/SchoolCRM.IntegrationTests.csproj" />
+    <Project Path="tests/SchoolCRM.UnitTests/SchoolCRM.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,59 @@
+name: schoolcrm
+
+services:
+  schoolcrm-db:
+    image: postgres:17.11-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  schoolcrm-api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__SchoolCrm: 'Host=schoolcrm-db;Port=5432;Database=${POSTGRES_DB:?};Username=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?};Timeout=3;Command Timeout=3'
+    depends_on:
+      schoolcrm-db:
+        condition: service_healthy
+    networks:
+      - web
+      - database
+    restart: unless-stopped
+
+  schoolcrm-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8080}:80'
+    depends_on:
+      schoolcrm-api:
+        condition: service_started
+    networks:
+      - web
+    restart: unless-stopped
+
+networks:
+  web:
+    # Docker cannot publish a port for a container attached only to internal:true networks.
+    # This project-private bridge contains only Caddy/API; only Caddy binds to 127.0.0.1.
+    driver: bridge
+  database:
+    internal: true
+
+volumes:
+  postgres-data:

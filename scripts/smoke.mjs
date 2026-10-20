@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+
+const baseUrl = process.env.SCHOOLCRM_URL ?? 'http://127.0.0.1:8080';
+
+async function request(path, status = 200, options = {}) {
+  const response = await fetch(new URL(path, baseUrl), { signal: AbortSignal.timeout(10_000), ...options });
+  assert.equal(response.status, status, `${options.method ?? 'GET'} ${path}`);
+  return response;
+}
+
+for (const path of ['/api/health/live', '/api/health/ready']) {
+  const response = await request(path);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const body = await response.json();
+  assert.equal(body.serviceStatus, 'healthy');
+  if (path.endsWith('ready')) assert.equal(body.checks.postgresql, 'healthy');
+  console.log(`PASS ${path}`);
+}
+
+for (const path of ['/api', '/api/does-not-exist', '/api/openapi/v1.json']) {
+  const response = await request(path, 404);
+  assert.match(response.headers.get('content-type'), /application\/problem\+json/);
+  assert.equal((await response.json()).status, 404);
+  console.log(`PASS API 404 ${path}`);
+}
+
+await request('/api/health/live', 405, { method: 'POST' });
+console.log('PASS API 405');
+
+for (const path of ['/', '/tickets', '/equipment', '/classrooms', '/tasks', '/unknown-page']) {
+  const response = await request(path);
+  assert.match(response.headers.get('content-type'), /text\/html/);
+  const html = await response.text();
+  assert.match(html, /<html lang="ru">/);
+  assert.match(html, /id="root"/);
+  if (path === '/') {
+    const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^\"]+)"/g)].map(match => match[1]);
+    assert.ok(assets.length >= 2, 'Local JS and CSS assets');
+    for (const asset of assets) {
+      const assetResponse = await request(asset);
+      assert.ok((await assetResponse.arrayBuffer()).byteLength > 0);
+    }
+  }
+  console.log(`PASS SPA fallback ${path}`);
+}
