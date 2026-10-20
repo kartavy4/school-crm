@@ -1,12 +1,14 @@
 using SchoolCRM.Api;
+using SchoolCRM.Api.Authentication;
 using SchoolCRM.Infrastructure;
 using SchoolCRM.Infrastructure.Persistence;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg is not "--migrate-database" and not "--initialize-auth").ToArray());
 
 builder.Services.AddSerilog(configuration => configuration.ReadFrom.Configuration(builder.Configuration));
 builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
@@ -17,13 +19,37 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddSchoolCrmDataProtection(builder.Configuration, builder.Environment);
+builder.Services.AddSchoolCrmAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("postgresql", tags: ["ready"]);
 
 var app = builder.Build();
+if (await IdentityCommands.TryExecuteAsync(app, args)) return;
+
+// Fail closed when a hosting transport cannot identify the direct peer.
+app.UseWhen(context => context.Connection.RemoteIpAddress is not null,
+    branch => branch.UseForwardedHeaders());
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages(context => Results.Problem(statusCode: context.HttpContext.Response.StatusCode)
     .ExecuteAsync(context.HttpContext));
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (!app.Environment.IsDevelopment() && !context.Request.IsHttps)
+        {
+            await Results.Problem(statusCode: 400, title: "Для аутентификации требуется HTTPS.").ExecuteAsync(context);
+            return;
+        }
+    }
+    await next(context);
+});
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -31,6 +57,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapFoundationHealthChecks();
+app.MapAuthenticationEndpoints();
 app.Run();
 
 public partial class Program;

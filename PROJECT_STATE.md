@@ -1,87 +1,77 @@
 # SchoolCRM — Project State
 
-**Версия документа:** 1.1  
-**Статус проекта:** In Progress  
-**Текущий этап:** Stage 1 — Foundation: технически реализован и проверен, ожидает приёмки владельцем  
-**Stage 0 — Project Preparation:** Completed — 20.10.2026  
-**Следующий этап:** Stage 2 — Authentication (Not Authorized)  
+**Версия документа:** 1.2
+**Статус проекта:** In Progress
+**Текущий этап:** Stage 2.1 — Backend Authentication: реализован и проверен, ожидает приёмки владельцем
+**Foundation:** Completed — принят владельцем и загружен на GitHub
+**Stage 2.2:** Not Authorized
 **Последнее документированное состояние:** 20.10.2026
 
-## 1. Границы проекта
+## 1. Область работ
 
-SchoolCRM предназначен для IT-заявок сотрудников, учёта оборудования и поручений руководителя.
-Identity, кабинеты, Dashboard и аудит — вспомогательные компоненты этих направлений.
-Система не управляет учениками, оценками, посещаемостью или расписаниями.
-
-Stage 0 завершён после полного чтения всех семи документов и проверки их согласованности.
-Исправлены устаревшие чек-листы PROJECT_STATE/NEXT_STEPS и запись текущего этапа ARCHITECTURE.
-Владелец разрешил Foundation 20.10.2026. AGENTS.md и REQUIREMENTS.md не изменены — SHA-256 проверен.
-
-Все семь документов созданы и проверены:
-
-- [x] AGENTS.md.
-- [x] REQUIREMENTS.md.
-- [x] ARCHITECTURE.md.
-- [x] ROADMAP.md.
-- [x] PROJECT_STATE.md.
-- [x] NEXT_STEPS.md.
-- [x] README.md.
+SchoolCRM остаётся инструментом для IT-заявок, оборудования и поручений руководителя.
+Stage 0 и Foundation завершены. Владелец явно разрешил только первую итерацию Authentication —
+серверную аутентификацию. Новые бизнес-модули и frontend-страницы не добавлены.
+AGENTS.md и REQUIREMENTS.md не изменены; зависимости четырёх backend-проектов сохранены.
+В ARCHITECTURE.md изменена только запись текущего этапа; архитектурные решения сохранены.
 
 ## 2. Реализованный backend
 
-- [x] backend/SchoolCRM.slnx, .NET 10, Nullable Reference Types.
-- [x] SchoolCRM.Domain — подготовлен без бизнес-сущностей и внешних зависимостей.
-- [x] SchoolCRM.Application — подготовлен, зависит только от Domain.
-- [x] SchoolCRM.Infrastructure — EF Core 10, Npgsql, пустой AppDbContext и DI.
-- [x] SchoolCRM.Api — composition root, Serilog, Exception Handler, ProblemDetails.
-- [x] GET /api/health/live — не зависит от PostgreSQL.
-- [x] GET /api/health/ready — реальная проверка подключения к PostgreSQL.
-- [x] При недоступной БД live возвращает 200, ready — безопасный 503 ProblemDetails.
-- [x] Неизвестные API-маршруты возвращают 404 ProblemDetails, включая Accept: text/html.
-- [x] OpenAPI JSON /api/openapi/v1.json только в Development; в Compose Production возвращает 404.
-- [x] Зафиксированы SDK, прямые зависимости и NuGet lockfiles; locked restore проверен.
+- ASP.NET Core Identity с PostgreSQL и EF Core 10; общий AppDbContext наследует IdentityDbContext.
+- ApplicationUser с Guid, логином и обязательным DisplayName до 200 символов.
+  Лишние персональные поля не добавлены; стандартные внутренние поля Identity не выдаются в API.
+- Миграция 20261020152335_InitialIdentity: семь стандартных таблиц Identity, уникальные индексы,
+  внешние ключи, ограничение непустого DisplayName. Design-time factory получает подключение из окружения.
+- Роли Admin, Manager, Teacher; несколько ролей одному пользователю.
+- Три независимые серверные политики. Admin не получает права Manager автоматически.
+- GET /api/auth/csrf: токен в JSON и HttpOnly CSRF cookie, Cache-Control:no-store.
+- POST /api/auth/login: JSON {userName,password}, реальная серверная проверка CSRF, cookie-сессия,
+  DTO {id,userName,displayName,roles}. Неверные реквизиты/неизвестный пользователь/lockout дают общую 401.
+- POST /api/auth/logout: авторизация + реальная CSRF-проверка, 204 и удаление cookie браузера.
+- GET /api/auth/me: авторизация, безопасный DTO; без входа 401 ProblemDetails, без HTML redirect.
+- Явная валидация обязательности/длины; неправильный JSON даёт безопасный 400 ProblemDetails.
+- Cookie HttpOnly/SameSite=Strict/host-only, Secure всегда вне Development, в Development по схеме запроса.
+  Сессия до 8 часов без sliding/remember-me; security stamp проверяется каждые 5 минут.
+- Password policy: минимум 12 символов/4 различных, цифра/нижний/верхний регистр/спецсимвол.
+- Account lockout: 5 ошибок → 15 минут; состояние в PostgreSQL. Login limiter: 20 запросов/минуту/IP,
+  429 ProblemDetails и Retry-After; неизвестные логины тоже ограничиваются и выполняют hashing work.
+- Нет публичной регистрации, JWT, localStorage, API управления пользователями или бизнес-probe endpoints.
+- Health live/ready и безопасные API 404/405 сохранены. OpenAPI доступен только в Development.
 
-Соблюдены зависимости Api → Application/Infrastructure, Infrastructure → Application/Domain,
-Application → Domain. Domain/Application не зависят от Infrastructure или Api.
-EF Core Design подключён для следующих этапов. Миграций, Identity-таблиц, Migrate/EnsureCreated нет.
-Health readiness не проверяет ещё не существующую бизнес-схему.
+## 3. Инициализация и ключи
 
-## 3. Реализованный frontend
+- --migrate-database: отдельная явная CLI-команда. При штатном startup Migrate/EnsureCreated не вызываются.
+- --initialize-auth: владелец передаёт логин, отображаемое имя и путь к файлу пароля вне Git.
+  Нет default/demo паролей. Роли и первоначальный Admin создаются в одной транзакции с advisory lock.
+- Повторная инициализация того же пользователя не создаёт дубликаты и не меняет пароль.
+  Занятый логин не повышается до Admin; новый первоначальный Admin при существующем Admin не создаётся.
+- Data Protection: фиксированное имя SchoolCRM, persistent key ring, Unix-каталог 0700,
+  отказ для небезопасных путей/символической ссылки на каталог.
+- Production требует внешний постоянный KeysPath и сертификат с закрытым RSA-ключом от 2048 бит.
+  Ключи шифруются сертификатом; plaintext Development key ring при Production startup отклоняется.
+- Пароль PFX читается из отдельного файла. Ключи, PFX, env и локальные секреты исключены из Git/build context.
+- HTTP auth вне Development отклоняется. Forwarded Headers принимаются на один переход только от явно
+  заданных KnownProxies; неизвестный/отсутствующий непосредственный адрес и подмена заголовков не дают HTTPS.
 
-- [x] React + TypeScript + Vite, Ant Design с русской локалью.
-- [x] Layout, Sidebar, Header и навигация.
-- [x] React Router: главная, заявки, оборудование, кабинеты, поручения; отдельная страница 404.
-- [x] Бизнес-страницы содержат честные заглушки без фиктивных данных.
-- [x] Axios с относительным /api, TanStack Query и реальные live/ready запросы.
-- [x] Отдельные состояния загрузки, успешного подключения, отказа и неизвестного состояния БД.
-- [x] Обновление кнопкой и каждые 30 секунд.
-- [x] Обновление вложенных маршрутов через Caddy работает.
-- [x] На узком экране меню управляется кнопкой Ant Design с клавиатуры; скрытая панель inert.
-- [x] npm lockfile и воспроизводимая npm ci установка.
+## 4. Инфраструктура и фактическое локальное состояние
 
-## 4. Инфраструктура
+Compose по-прежнему содержит только PostgreSQL/API/Caddy; API и БД не публикуют host ports.
+Caddy привязан к 127.0.0.1:8080. Топология web/database и изоляция БД сохранены.
 
-- [x] Multi-stage Dockerfile backend: restore, build, test target, publish, runtime.
-- [x] Multi-stage frontend: npm ci, build, Caddy со статическими файлами.
-- [x] API работает от непривилегированного пользователя образа .NET.
-- [x] Три Compose-сервиса: schoolcrm-api, schoolcrm-db, schoolcrm-web.
-- [x] Постоянный PostgreSQL volume schoolcrm_postgres-data.
-- [x] Две отдельные сети: web (project bridge, Caddy/API), database (internal: true, API/PostgreSQL).
-- [x] Caddy доступен только на 127.0.0.1:8080; API и PostgreSQL host ports не публикуют.
-- [x] Проверено отсутствие PostgreSQL DNS и прямого TCP-доступа из web-контейнера; API из него доступен.
-- [x] Caddy сохраняет /api; API-ошибки не обрабатываются как SPA fallback.
-- [x] Реальные container healthchecks; в конце проверки все три контейнера healthy.
-- [x] .env.example и скрипт безопасного создания локального .env без перезаписи существующего.
-- [x] Секреты, build outputs, сертификаты и локальные зависимости исключены из Git/build context.
+Локальный HTTP Compose теперь явно Development. Образ API по умолчанию Production и сохраняет
+строгие требования HTTPS/шифрования. Поэтому в локальном Compose OpenAPI теперь доступен;
+smoke script учитывает это. Production-конфигурацию развёртывания эта итерация не создаёт.
 
-Docker не публиковал localhost-порт Caddy, пока web имела internal: true. Для публикации
-использована project bridge-сеть web; database сохраняет internal: true. Состав сетей,
-изоляция БД и публикация только Caddy на loopback соответствуют утверждённой топологии.
-Новые постоянные сервисы не добавлены.
+Добавлен named volume schoolcrm_data-protection-keys по /var/lib/schoolcrm/keys, владелец —
+непривилегированный UID API. PostgreSQL volume не удалялся/не сбрасывался.
 
-Для PostgreSQL-интеграции создана отдельная техническая база schoolcrm_foundation_test без
-бизнес-таблиц. Комментарий этой базы использован как контрольная отметка сохранности volume.
-После пересоздания контейнера с тем же volume база и отметка сохранились. Volume не удалялся.
+Миграция применена отдельной CLI-командой к локальной Development-БД; повторный запуск подтвердил
+актуальную схему. Проверены одна запись миграции и **0 пользователей**. Агент не создавал Admin
+в этой БД и не назначал владельцу пароль. Роли появятся при явном --initialize-auth владельцем.
+
+scripts/test-backend.mjs запускает отдельную временную PostgreSQL с tmpfs и случайным паролем,
+без опубликованных портов и постоянных volumes. Тесты создают собственные случайные БД с реальной
+миграцией; удаляются только созданные ими ресурсы. Рабочий Compose тестами не используется.
 
 ## 5. Выполненные проверки
 
@@ -89,80 +79,59 @@ Docker не публиковал localhost-порт Caddy, пока web имел
 
 | Проверка | Результат |
 |---|---|
-| dotnet restore, включая --locked-mode | Passed |
+| dotnet restore --locked-mode | Passed |
 | dotnet build на хосте | Passed — 0 ошибок, 0 предупреждений |
-| Release build в Docker | Passed — 0 ошибок, 0 предупреждений |
-| dotnet test на хосте без тестового подключения | Passed: 1 unit + 7 integration; 1 PostgreSQL test явно Skipped |
-| Полный dotnet test в Docker с настоящей PostgreSQL | Passed: 1 unit + 8 integration, 0 failed, 0 skipped |
-| npm ci / проверка lockfile | Passed; npm audit сообщил 0 vulnerabilities |
-| TypeScript check | Passed |
-| Frontend production build на хосте и в Docker | Passed; есть предупреждение размера JS chunk |
-| docker compose config --quiet | Passed, секреты не выводились |
-| docker compose build | Passed для обоих образов |
-| docker compose up -d --wait / ps | Passed, все три сервиса healthy |
-| Caddy validate | Passed |
-| node scripts/smoke.mjs | Passed: live/ready, API 404/405, assets, все SPA fallback |
-| Browser smoke: главная, кнопка обновления, навигация и reload страниц | Passed |
-| Browser smoke: неизвестный frontend-маршрут | Passed — русская страница 404 |
-| Browser smoke: остановленная БД | Passed — API работает, БД без соединения |
-| Browser smoke: остановленный API | Passed — API недоступен, БД в неизвестном состоянии |
-| Узкий viewport 900 px и Enter для открытия/закрытия меню | Passed, горизонтального переполнения нет |
-| PostgreSQL outage/recovery через Caddy | Passed: live 200, ready 503; после восстановления ready 200 |
-| Сохранность volume после пересоздания контейнера БД | Passed, контрольная отметка сохранилась |
-| Сетевой состав, loopback bindings и web → DB TCP isolation | Passed |
-| AGENTS/REQUIREMENTS SHA-256 и отсутствие локального пароля в Git-кандидатах | Passed |
+| Release build/test target в Docker | Passed — 0 ошибок, 0 предупреждений |
+| Локальные тесты без PostgreSQL | Passed для доступных тестов; PostgreSQL cases явно Skipped |
+| Заключительный node scripts/test-backend.mjs | **Passed: 9 unit + 40 integration, 0 failed, 0 skipped** |
+| EF has-pending-model-changes | Passed — модель соответствует миграции |
+| CLI --migrate-database и повторный запуск | Passed — миграция применена, повторный запуск без изменений |
+| npm ci / typecheck / production build | Passed; npm audit: 0 vulnerabilities |
+| docker compose config --quiet | Passed |
+| docker compose build | Passed для API и frontend |
+| docker compose up -d --wait / ps | Passed — три сервиса healthy |
+| node scripts/smoke.mjs | Passed — health, auth/CSRF, API 404/405, OpenAPI, assets, SPA fallback |
+| Browser frontend smoke | Passed — API работает/БД подключена, refresh, меню, /tasks и reload вложенного URL |
+| Data Protection после реального пересоздания API-контейнера | Passed — старый CSRF cookie/token принят новым контейнером |
+| Cookie после нового экземпляра приложения с тем же key ring | Passed — интеграционный тест me возвращает пользователя |
+| Production certificate encryption / key persistence | Passed — unit/integration, plaintext key ring отклоняется |
+| Production trust proxy matrix | Passed — доверенный/посторонний/отсутствующий proxy и null peer |
+| Git diff --check, неизменность AGENTS/REQUIREMENTS, отсутствие локального DB-пароля в Git-кандидатах | Passed |
 
-Unit test проверяет отсутствие деталей/чувствительного сообщения исключения в публичном ответе.
-Integration tests используют ASP.NET Core test host: live без БД, безопасный ready 503,
-404 ProblemDetails для JSON/HTML Accept, 405, OpenAPI только в Development и настоящий PostgreSQL.
-Искусственные бизнес-тесты и EF Core InMemory не использовались.
+Интеграционные проверки охватывают все запрошенные сценарии: успешный/неуспешный вход,
+неавторизованный доступ, logout/me, несколько ролей/403, CSRF отсутствующий/неверный/чужой/устаревший
+после входа, PostgreSQL persistence, idempotent role/admin bootstrap, lockout и rate limit.
+Тестовые аккаунты вымышлены и существуют только во временных тестовых БД. InMemory не применялся.
 
-## 6. Ограничения и нерешённые вопросы
+Во время проверки обнаружены и исправлены: несовместимость EphemeralKeySet с macOS (Linux сохраняет
+EphemeralKeySet), обязательная тестовая конфигурация Data Protection для прежних health-тестов,
+приём forwarded scheme при отсутствующем адресе соединения. После исправлений выполнен полный
+успешный прогон; первоначальные неуспешные прогоны не засчитываются как успешные.
 
-1. **Vite bundle warning:** основной JS примерно 816 kB, gzip 265 kB. Сборка проходит;
-   предупреждение не скрыто. Оптимизация загрузки может быть отдельной согласованной задачей.
-2. **npm/macOS:** npm ci предупреждает о необязательном install script fsevents.
-   TypeScript, сборка и браузерная проверка успешны; системные инструменты не устанавливались.
-3. **Foundation не принят владельцем:** технические критерии выполнены, этап остаётся In Progress.
-4. Авторизации, ролей, CSRF для будущих операций, бизнес-сущностей и статистики пока нет.
-5. Production HTTPS, доверенные сертификаты, Forwarded Headers для TLS proxy, firewall,
-   резервирование/восстановление и полный offline-пилот ещё не реализованы и не проверены.
-6. PostgreSQL health проверяет соединение, а не миграции и не будущую бизнес-схему.
+## 6. Ограничения
 
-Во время реализации исправлены отсутствующие короткие Alpine-теги .NET-образов
-(заменены на существующие alpine3.24) и несовместимая с localhost-публикацией web internal-сеть.
-Блокирующих ошибок Foundation на проверенном окружении не осталось.
+1. Stage 2.1 ожидает приёмки владельцем; Stage 2 целиком не завершён. Страница входа, frontend auth,
+   управление пользователями/паролями и защищённая навигация не реализованы. Frontend-код сохранён,
+   включая прежние подписи Foundation на заглушках.
+2. Production HTTPS/Caddy, точные KnownProxies, сертификаты рабочих станций, firewall, backup/restore
+   и реальное внедрение требуют отдельного согласованного этапа. Это не production-развёртывание.
+3. Windows ACL каталога ключей настраиваются оператором; проверена Unix-платформа/macOS+Linux Docker.
+4. Ротация сертификатов Data Protection не автоматизирована. Нужно сохранять key ring и закрытый
+   сертификат; Development volume не переносить в Production. Без них старые cookies не восстановить.
+5. Rate limiter хранится в памяти одного процесса и сбрасывается при рестарте. Account lockout сохраняется.
+6. Logout удаляет cookie текущего браузера; отдельного отзыва украденных сессий/управления сессиями нет.
+7. Readiness проверяет соединение с PostgreSQL, а не актуальность схемы.
+8. Прежнее предупреждение Vite о chunk ~816 kB (265 kB gzip) и npm/macOS fsevents остаются.
+9. Alpine/Npgsql при CLI-подключении сообщает об отсутствии libgssapi_krb5.so.2; password authentication
+   и обе команды миграции завершаются успешно. Kerberos/GSSAPI в текущей конфигурации не используется.
+   На первом применении EF также залогировал отсутствие ещё не созданной __EFMigrationsHistory,
+   затем успешно создал схему; повторное применение прошло без изменений.
 
-## 7. Бизнес-модули
+## 7. Git и следующие действия
 
-| Модуль | Статус |
-|---|---|
-| Identity / Authentication | Not Started — Not Authorized |
-| Classrooms | Not Started |
-| Equipment | Not Started |
-| Tickets | Not Started |
-| Tasks | Not Started |
-| Dashboard со статистикой | Not Started |
-| Audit бизнес-изменений | Not Started |
+Исходное состояние Git было чистым, Foundation — commit e44c761. Коммиты и push в этой итерации
+не выполнялись. Обновлены PROJECT_STATE, NEXT_STEPS, README, ROADMAP и текущий статус ARCHITECTURE.
 
-Наличие навигационной заглушки не означает реализацию бизнес-модуля.
-
-## 8. Git
-
-- Репозиторий инициализирован в main.
-- .gitignore настроен, локальный .env не включается в Git.
-- Коммиты не создавались; remote не настраивался; push не выполнялся.
-- Предлагаемый первый коммит: chore: initialize schoolcrm foundation.
-
-## 9. Следующее действие
-
-Владелец проверяет локальное приложение и принимает Foundation. Коммит требует отдельного разрешения.
-Stage 2 — Authentication не начинать без явной команды владельца.
-Команды запуска, тестов, остановки и просмотра логов находятся в README.md.
-
-## 10. История
-
-- 20.10.2026: подготовлены требования, архитектура, roadmap и постоянные инструкции.
-- 20.10.2026: первоначальный аудит завершён; владелец разрешил Foundation.
-- 20.10.2026: реализован и проверен технический каркас; обновлена документация;
-  приложение оставлено работающим на localhost для приёмки. Authentication не начат.
+Владелец проверяет результат и создаёт первоначальный Admin со своим паролем по README.
+Предлагаемый коммит: feat: add secure backend authentication with Identity.
+Stage 2.2 и следующие бизнес-этапы не разрешены. После отчёта работа останавливается.

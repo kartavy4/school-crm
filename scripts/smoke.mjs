@@ -18,12 +18,28 @@ for (const path of ['/api/health/live', '/api/health/ready']) {
   console.log(`PASS ${path}`);
 }
 
-for (const path of ['/api', '/api/does-not-exist', '/api/openapi/v1.json']) {
+for (const path of ['/api', '/api/does-not-exist']) {
   const response = await request(path, 404);
   assert.match(response.headers.get('content-type'), /application\/problem\+json/);
   assert.equal((await response.json()).status, 404);
   console.log(`PASS API 404 ${path}`);
 }
+
+const openApiExpected = process.env.SCHOOLCRM_OPENAPI !== 'false';
+await request('/api/openapi/v1.json', openApiExpected ? 200 : 404);
+console.log(`PASS OpenAPI (${openApiExpected ? 'Development' : 'Production'})`);
+
+const csrfResponse = await request('/api/auth/csrf');
+assert.match(csrfResponse.headers.get('cache-control'), /no-store/);
+const csrf = await csrfResponse.json();
+assert.equal(csrf.headerName, 'X-CSRF-TOKEN');
+assert.ok(csrf.requestToken);
+await request('/api/auth/me', 401);
+await request('/api/auth/login', 400, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ userName: 'smoke-test', password: 'unused' }),
+});
+console.log('PASS anonymous auth endpoints and login CSRF rejection');
 
 await request('/api/health/live', 405, { method: 'POST' });
 console.log('PASS API 405');

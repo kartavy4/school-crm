@@ -24,8 +24,12 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      # This Compose file serves only localhost over HTTP. Production requires a separate HTTPS configuration.
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__SchoolCrm: 'Host=schoolcrm-db;Port=5432;Database=${POSTGRES_DB:?};Username=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?};Timeout=3;Command Timeout=3'
+      DataProtection__KeysPath: /var/lib/schoolcrm/keys
+    volumes:
+      - data-protection-keys:/var/lib/schoolcrm/keys
     depends_on:
       schoolcrm-db:
         condition: service_healthy
@@ -57,3 +61,4 @@ networks:
 
 volumes:
   postgres-data:
+  data-protection-keys:

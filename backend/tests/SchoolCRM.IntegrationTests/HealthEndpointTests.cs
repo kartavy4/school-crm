@@ -16,11 +16,7 @@ public sealed class HealthEndpointTests
             Host = "127.0.0.1", Port = 1, Database = "foundation_test", Username = "foundation_test",
             Password = Guid.NewGuid().ToString("N"), Timeout = 1, CommandTimeout = 1
         };
-        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:SchoolCrm", connectionString ?? unavailableDatabase.ConnectionString);
-        });
+        return new AuthenticationTestFactory(connectionString ?? unavailableDatabase.ConnectionString, environment);
     }
 
     [Fact]

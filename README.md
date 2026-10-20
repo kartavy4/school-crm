@@ -2,93 +2,38 @@
 
 SchoolCRM — локальная система для IT-заявок, учёта оборудования и поручений руководителя.
 
-**Текущий этап:** Stage 1 — Foundation (In Progress).  
-**Stage 0:** Completed — первоначальный аудит принят, семь документов проверены, статусные неточности исправлены.  
-**Следующий этап:** Authentication — не разрешён.
+**Foundation:** принят владельцем и загружен на GitHub.
+**Текущий этап:** Stage 2.1 — Backend Authentication; результат ожидает приёмки.
+**Stage 2.2:** не разрешён. React-страницы входа и управления пользователями пока нет.
 
-## Что входит в Foundation
+## Реализовано
 
-- .NET 10 solution: Api, Application, Domain, Infrastructure.
-- ASP.NET Core API: DI, Serilog, обработка исключений и ProblemDetails.
-- Пустой EF Core AppDbContext и PostgreSQL provider. Бизнес-таблиц и миграций пока нет.
-- `GET /api/health/live` — работа API без проверки БД.
-- `GET /api/health/ready` — реальное подключение к PostgreSQL; 503 при отказе БД.
-- React, TypeScript, Ant Design, React Router, TanStack Query, Axios.
-- Русский интерфейс: главная со статусами и заглушки «Заявки», «Оборудование», «Кабинеты», «Поручения».
-- Docker Compose: PostgreSQL, API и Caddy со статическими файлами React.
-- UnitTests и IntegrationTests; HTTP smoke script.
+- .NET 10: Api → Application/Infrastructure, Infrastructure → Application/Domain, Application → Domain.
+- ASP.NET Core Identity, PostgreSQL/EF Core, миграция семи таблиц Identity.
+- Пользователь: Guid, логин, отображаемое имя сотрудника; несколько ролей на пользователя.
+- Роли Admin, Manager, Teacher и отдельные серверные политики с такими же именами.
+- Cookie authentication, CSRF для login/logout, lockout и ограничение частоты входа.
+- Явные CLI-команды миграции и первоначального создания администратора.
+- Постоянные ключи Data Protection; в Production обязательно шифрование сертификатом.
+- Serilog, безопасные ProblemDetails, OpenAPI только в Development, health endpoints.
+- Существующий русский React frontend и навигационные заглушки.
+- Docker Compose: PostgreSQL, API, Caddy; наружу опубликован только localhost-порт Caddy.
 
-Авторизация, пользователи, оборудование, заявки, поручения и статистика ещё **не реализованы**.
-SchoolCRM не включает учеников, оценки, посещаемость, расписания и управление учебным процессом.
+Заявки, оборудование, кабинеты, поручения и Dashboard со статистикой не реализованы.
+Ученики, оценки, посещаемость и управление учебным процессом не входят в SchoolCRM.
 
-## Требования к окружению
+## Окружение и зависимости
 
-Проверенные локальные инструменты:
+Проверенное окружение Foundation: .NET SDK 10.0.402, Node.js 24.22.0 LTS, npm 11.19.1,
+Docker 29.9.1, Compose 5.6.0. Нужен работающий Docker Engine.
 
-| Инструмент | Версия |
-|---|---|
-| .NET SDK | 10.0.402 |
-| Node.js | 24.22.0 LTS |
-| npm | 11.19.1 |
-| Docker | 29.9.1 |
-| Docker Compose | 5.6.0 |
-| Git | 2.54.0 |
-
-Docker Engine должен быть запущен. На macOS используется уже установленный Docker Desktop.
-Системные инструменты проект автоматически не устанавливает.
-
-Версии .NET-пакетов закреплены в csproj и packages.lock.json; SDK — в global.json.
-Frontend-зависимости закреплены в package.json и package-lock.json.
-
-Основные зависимости: EF Core 10.0.13, Npgsql provider 10.0.3, Serilog.AspNetCore 10.0.0;
-React 19.3.1, TypeScript 7.0.2, Vite 8.3.4, Ant Design 6.6.7, React Router 7.18.4,
-TanStack Query 5.104.5, Axios 1.20.0.
-
-Образы: .NET SDK 10.0.402 / ASP.NET Core 10.0.13 (Alpine 3.24), PostgreSQL 17.11,
-Node.js 24.22.0, Caddy 2.11.7.
-
-При первой сборке нужны доступ к NuGet/npm/реестрам образов или заранее подготовленные кеши.
-Для обычной работы собранного приложения внешний интернет не требуется; CDN не используются.
-
-## Структура
-
-```text
-schoolcrm/
-├── backend/
-│   ├── SchoolCRM.slnx
-│   ├── Directory.Build.props
-│   ├── Dockerfile
-│   ├── src/
-│   │   ├── SchoolCRM.Api/
-│   │   ├── SchoolCRM.Application/
-│   │   ├── SchoolCRM.Domain/
-│   │   └── SchoolCRM.Infrastructure/
-│   └── tests/
-│       ├── SchoolCRM.UnitTests/
-│       └── SchoolCRM.IntegrationTests/
-├── frontend/
-│   ├── src/{app,api,pages}/
-│   ├── Dockerfile
-│   ├── Caddyfile
-│   └── package-lock.json
-├── scripts/
-│   ├── create-local-env.mjs
-│   └── smoke.mjs
-├── docker-compose.yml
-├── global.json
-├── .env.example
-├── .gitignore
-├── .dockerignore
-└── семь Markdown-документов проекта
-```
-
-Domain не зависит от других проектов; Application зависит от Domain;
-Infrastructure — от Application/Domain; Api — от Application/Infrastructure.
-Неиспользуемые бизнес-папки и абстракции заранее не создаются.
+SDK закреплён в global.json, NuGet — в csproj/packages.lock.json, npm — в package-lock.json.
+Identity/EF Core 10.0.13, Npgsql provider 10.0.3. Локальный dotnet-ef 10.0.13 закреплён
+в .config/dotnet-tools.json. Major-версии существующих зависимостей не менялись.
+Для первой сборки нужны реестры пакетов/образов или готовые кеши. Обычная работа не требует
+интернета; внешних CDN нет.
 
 ## Локальный запуск
-
-В корне проекта:
 
 ```bash
 node scripts/create-local-env.mjs
@@ -98,106 +43,170 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-Открыть [SchoolCRM](http://127.0.0.1:8080).
+Открыть [SchoolCRM](http://127.0.0.1:8080). Скрипт создаёт .env с правами 0600 и случайным
+паролем PostgreSQL; существующий файл не перезаписывает и пароль не выводит.
+Переменные описаны в .env.example. Не меняйте пароль существующей БД простым редактированием .env.
 
-Скрипт создаёт `.env` со случайным локальным паролем и правами 0600. Существующий файл
-не перезаписывается. Пароль не выводится. `.env` исключён из Git и Docker build context.
-Для ручной настройки используйте `.env.example`, заполнив POSTGRES_PASSWORD случайным значением.
-Не меняйте пароль существующей БД простым редактированием `.env`: это не обновляет пароль в PostgreSQL.
+Compose предназначен **для localhost Development через HTTP**. Образ API по умолчанию использует
+Production; переключение сделано явно только в локальном Compose. Благодаря этому HTTP localhost
+работает, а production-требования cookies и ключей остаются строгими.
 
-Параметры: POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD и WEB_PORT (по умолчанию 8080).
-Не используйте реальные школьные данные или рабочие пароли.
-
-`docker compose config --quiet` проверяет конфигурацию без вывода секретов.
-Обычный `docker compose config` и полный `docker inspect` могут раскрыть значения окружения;
-не публикуйте их вывод.
-
-Просмотр состояния и логов:
+Миграции не запускаются автоматически. Применить их отдельной командой после сборки:
 
 ```bash
-docker compose ps
-docker compose logs --tail=100 schoolcrm-api schoolcrm-web
-docker compose logs --tail=100 schoolcrm-db
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
 ```
 
-Остановка с сохранением контейнеров и данных:
+Команда добавляет Identity-схему в настроенную БД; она не создаёт администратора.
+Перед применением к БД с ценными данными необходимы резервная копия и просмотр миграции.
+Readiness пока проверяет подключение к PostgreSQL, а не актуальность схемы.
 
 ```bash
 docker compose stop
+docker compose up -d --wait
+docker compose logs --tail=100 schoolcrm-api schoolcrm-web
 ```
 
-Повторный запуск:
+Остановка и пересоздание контейнеров сохраняют volumes. Не удаляйте volumes при обычном обновлении.
+Не публикуйте вывод полного docker compose config/docker inspect: там могут быть секреты.
+Используйте docker compose config --quiet.
+
+## Первоначальный администратор
+
+Автоматических, стандартных и демонстрационных учётных записей нет. Пароль выбирает владелец.
+CLI не принимает пароль аргументом командной строки или значением переменной окружения — только
+путь к отдельному файлу. Создание выполняется один раз; повторный запуск для того же логина и
+отображаемого имени ничего не меняет, включая пароль. Занятый логин другого пользователя и попытка
+создать ещё одного первоначального Admin завершаются ошибкой. Роли и пользователь создаются
+атомарно, параллельные инициализации сериализуются блокировкой PostgreSQL.
+
+Создайте временный файл пароля **вне репозитория**, доступный только владельцу. Например, в терминале
+с Python 3 (ввод скрыт, файл не перезаписывается):
 
 ```bash
-docker compose up -d --wait
+mkdir -p "$HOME/.config/schoolcrm"
+chmod 700 "$HOME/.config/schoolcrm"
+python3 - <<'PY'
+# -*- coding: utf-8 -*-
+import getpass, os
+password = getpass.getpass('Первоначальный пароль Admin: ')
+if password != getpass.getpass('Повторите пароль: '):
+    raise SystemExit('Пароли не совпадают')
+path = os.path.expanduser('~/.config/schoolcrm/bootstrap-password')
+fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, 'w') as secret:
+    secret.write(password)
+PY
 ```
 
-PostgreSQL хранит данные в named volume `schoolcrm_postgres-data`.
-Удалять этот volume для обычной остановки или обновления приложения не нужно.
-Volume не заменяет резервное копирование; production backup и восстановление относятся к будущим этапам.
+Пароль: минимум 12 символов, минимум четыре различных символа, заглавная и строчная буква,
+цифра и специальный символ; максимум для bootstrap — 128 символов.
 
-## Сеть и Caddy
+Замените значения логина и имени своими; **это не готовая учётная запись**:
 
-- `schoolcrm_web`: только Caddy и API.
-- `schoolcrm_database`: только API и PostgreSQL.
-- Database network имеет `internal: true`; web — отдельная project bridge-сеть для публикации Caddy на localhost.
-  Docker не публикует порт контейнера, подключённого только к `internal: true` сетям.
-  Обе сети отдельны от других Compose-проектов; к web подключены только Caddy/API.
-- Порт Caddy опубликован только как `127.0.0.1:${WEB_PORT}:80`.
-- У API и PostgreSQL нет опубликованных host ports.
-- Web-контейнер не подключён к сети БД.
+```bash
+docker compose run --rm --no-deps \
+  --volume "$HOME/.config/schoolcrm/bootstrap-password:/run/secrets/bootstrap-password:ro" \
+  -e BootstrapAdmin__UserName='<логин-владельца>' \
+  -e BootstrapAdmin__DisplayName='<отображаемое-имя>' \
+  -e BootstrapAdmin__PasswordFile=/run/secrets/bootstrap-password \
+  schoolcrm-api --initialize-auth
+```
 
-Caddy сохраняет `/api` при проксировании. `/api` и `/api/*` обрабатываются отдельно от SPA fallback.
-Неизвестный API-маршрут возвращает HTTP 404 ProblemDetails, а не HTML React.
-Frontend использует относительный `/api` и тот же origin.
+API-контейнер работает от непривилегированного пользователя. На Linux файл должен быть доступен
+UID контейнера (по умолчанию 1654); настройте владельца/ACL адресно, не открывайте чтение всем.
+После успешной инициализации удалите временный файл пароля и снимите mount из своих конфигураций.
+Не добавляйте пароль в .env, Git, shell history, образ или логи. В этой итерации агент не создаёт
+Admin в рабочей БД. Автотесты создают только случайные вымышленные аккаунты в отдельном сервере БД.
 
-HTTP разрешён только для текущего запуска на localhost. Развёртывание в школьной сети
-потребует отдельного разрешения, HTTPS, доверенных сертификатов, firewall и проверки безопасности.
-Настройка доверенных Forwarded Headers понадобится при HTTPS termination на Caddy.
+## Контракт API
+
+| Endpoint | Доступ / результат |
+|---|---|
+| GET /api/auth/csrf | Анонимно; 200 {requestToken, headerName}, CSRF cookie |
+| POST /api/auth/login | JSON {userName,password} и CSRF; 200 текущий пользователь + session cookie |
+| POST /api/auth/logout | Авторизация и свежий CSRF; 204, удаление cookie текущего браузера |
+| GET /api/auth/me | Авторизация; 200 {id,userName,displayName,roles} |
+| GET /api/health/live | Анонимно; 200, без обращения к БД |
+| GET /api/health/ready | Анонимно; 200 при соединении с БД, иначе безопасный 503 |
+
+Для браузерного клиента: запросить csrf, сохранить cookies браузером и передать requestToken в
+заголовке X-CSRF-TOKEN при login. После входа **получить новый токен**, привязанный к пользователю;
+он нужен для logout и последующих изменений. После logout снова получить анонимный токен перед
+новым входом. Токен другого браузера, неверный/отсутствующий токен или анонимный токен после входа
+отклоняется. Cookies и токен передаются в рамках одного origin; CORS не включён.
+
+Ошибки: 400 — валидация/CSRF, 401 — вход не выполнен или общая ошибка входа, 403 — роль не допускает
+операцию, 429 — частота входа превышена (Retry-After). Ответы — ProblemDetails, auth — no-store.
+Неверный пароль, отсутствующий логин и блокировка дают одинаковую ошибку без раскрытия аккаунта.
+Неверный JSON получает безопасный 400. Пароли, хеши, security stamps и внутренние исключения не
+включаются в API. Публичной регистрации и общего CRUD пользователей нет.
+
+Пять неуспешных попыток блокируют аккаунт на 15 минут. Дополнительно допускается 20 запросов login
+в минуту на IP без очереди. Счётчик аккаунта хранится в PostgreSQL; IP limiter работает в памяти
+одного процесса и сбрасывается при перезапуске. В текущей архитектуре один экземпляр API.
+Cookies HttpOnly, SameSite=Strict, host-only, Path=/; срок ticket 8 часов, без sliding expiration
+и remember-me. Secure включён всегда вне Development, в Development — при HTTPS-запросе.
+Security stamp проверяется каждые 5 минут; изменение ролей/отзыв stamp отражается в существующей
+сессии после проверки, либо сразу при новом входе. Logout удаляет cookie текущего браузера;
+он не является механизмом отзыва украденной копии cookie.
+
+Политики Admin, Manager и Teacher требуют одноимённую роль. Admin **не** проходит Manager-политику
+без отдельно назначенной роли Manager. Проверки владельца конкретной заявки/поручения будут
+добавлены вместе с этими модулями. Тестовые endpoints проверки ролей отсутствуют в production API.
+При добавлении будущих изменяющих endpoints обязательны backend-авторизация и CsrfValidationFilter.
+
+## Ключи Data Protection и Production
+
+Compose сохраняет ключи в named volume schoolcrm_data-protection-keys по пути
+/var/lib/schoolcrm/keys. В Linux/macOS каталог имеет права 0700; в Development ключи защищены
+правами каталога, без шифрования сертификатом. Не коммитьте и не публикуйте ключи. Фиксированное
+имя приложения SchoolCRM и сохранённый key ring позволяют читать cookies после пересоздания API.
+
+В Production запуск требует:
+
+- DataProtection__KeysPath — абсолютный постоянный каталог вне приложения, доступный только API.
+- DataProtection__CertificatePath — read-only PFX с закрытым RSA-ключом от 2048 бит.
+- DataProtection__CertificatePasswordFile — read-only файл пароля PFX, если он защищён паролем.
+- ASPNETCORE_ENVIRONMENT=Production, доверенный HTTPS и закрытый от пользователей backend.
+- При TLS termination: ReverseProxy__KnownProxies__0 (и последующие индексы) — точные IP доверенных
+  proxy. Принимается один переход X-Forwarded-Proto/X-Forwarded-For только от этих адресов.
+
+Используйте отдельный production key ring: незашифрованные ключи Development при запуске Production отклоняются.
+Без конфигурации ключей/сертификата Production не стартует; auth-запросы по HTTP отклоняются с 400.
+Произвольный X-Forwarded-Proto не включает HTTPS. Health остаётся доступен внутренним проверкам.
+Файлы сертификата и пароля монтируются отдельно, не копируются в образ. На Windows требуется
+ограничить ACL каталога служебной учётной записью; Unix permissions там не применяются.
+
+Сохраняйте резервные копии key ring **и** сертификата с закрытым ключом, с ограниченным доступом.
+Пересоздание контейнера сохраняет cookies, удаление volume или потеря сертификата — нет.
+Ротация сертификата требует сохранения доступа к старым ключам и отдельной процедуры; эта итерация
+не реализует управление сертификатами. HTTPS/Caddy production, firewall, backup/restore остаются
+задачами отдельного согласованного развёртывания; локальный Compose для школы не предназначен.
+
+## Сеть
+
+Только Caddy публикует 127.0.0.1:${WEB_PORT:-8080}:80. API и PostgreSQL не имеют host ports.
+Сеть web: только Caddy/API, bridge для localhost-публикации; database: только API/PostgreSQL,
+internal:true. Web-контейнер не подключён к database. Caddy сохраняет /api при проксировании,
+неизвестные API-маршруты возвращают ProblemDetails, SPA fallback обслуживает frontend-маршруты.
 
 ## Проверки
-
-Backend:
 
 ```bash
 dotnet restore backend/SchoolCRM.slnx --locked-mode
 dotnet build backend/SchoolCRM.slnx --no-restore
 dotnet test backend/SchoolCRM.slnx --no-build
+node scripts/test-backend.mjs
 ```
 
-UnitTests содержит проверку безопасного ответа обработчика исключений: внутренние детали
-и чувствительное сообщение исключения не попадают в HTTP-ответ. Искусственные тесты доменных правил не добавлены.
-
-IntegrationTests проверяет live без БД, safe readiness 503, 404 ProblemDetails, запрет POST
-для health endpoints и OpenAPI только в Development. Тест с реальной PostgreSQL явно пропускается,
-если не настроено тестовое подключение. Пропуск не означает успешную проверку БД.
-
-### Полный прогон с настоящей PostgreSQL
-
-Сначала запустите Compose. Создайте отдельную техническую тестовую БД без бизнес-таблиц:
-
-```bash
-docker compose exec -T schoolcrm-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' <<'SQL'
-SELECT 'CREATE DATABASE schoolcrm_foundation_test'
-WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'schoolcrm_foundation_test')
-\gexec
-SQL
-```
-
-Соберите test target и запустите его во внутренней сети. Пароль берётся из `.env` и не выводится:
-
-```bash
-docker build --target test -t schoolcrm-tests -f backend/Dockerfile .
-docker run --rm --network schoolcrm_database --env-file .env \
-  -e SCHOOLCRM_TEST_DB_HOST=schoolcrm-db \
-  -e POSTGRES_DB=schoolcrm_foundation_test schoolcrm-tests
-```
-
-Ожидаются 1 успешный unit test и 8 integration tests, без пропусков. Дополнительный постоянный Compose-сервис
-для тестов не создаётся. Тест БД выполняет проверку соединения, а не создаёт бизнес-схему.
-Для другого тестового окружения можно передать SCHOOLCRM_TEST_CONNECTION_STRING через окружение.
-
-Frontend:
+Последняя команда собирает Docker test target, создаёт отдельную временную сеть и PostgreSQL
+без published ports и volumes, использует случайный пароль в временном файле 0600, запускает
+все тесты и удаляет только свои контейнеры/сеть. Рабочий Compose и его БД не используются.
+Каждый auth-тест дополнительно создаёт собственную случайную БД и применяет реальную миграцию.
+Для внешнего тестового PostgreSQL можно задать SCHOOLCRM_TEST_CONNECTION_STRING: сервер должен
+быть выделен для тестов, пользователь — иметь CREATEDB. Без подключения PostgreSQL-тесты явно
+Skipped; это не считается проверкой аутентификации. InMemory не используется.
 
 ```bash
 cd frontend
@@ -206,50 +215,37 @@ npm run typecheck
 npm run build
 ```
 
-Из корня проекта после запуска Compose:
+После запуска Compose из корня:
 
 ```bash
 node scripts/smoke.mjs
 ```
 
-Smoke script проверяет live/ready, API 404/405, локальные JS/CSS и SPA fallback для всех маршрутов.
-Для другого web-порта задайте SCHOOLCRM_URL. Браузерную проверку React этот скрипт не заменяет.
+Smoke проверяет live/ready, auth без учётных данных, отказ login без CSRF, API 404/405, OpenAPI,
+локальные JS/CSS и SPA fallback. Для Production задайте SCHOOLCRM_OPENAPI=false и HTTPS SCHOOLCRM_URL.
+Скрипт не заменяет браузерную проверку React. OpenAPI /api/openapi/v1.json доступен только в Development.
 
-Ручная проверка: открыть главную, дождаться статусов API/БД, нажать «Обновить», перейти по всем
-пунктам меню, обновить вложенный URL и проверить страницу неизвестного frontend-маршрута.
-Статус БД при недоступной проверке отображается как неизвестный, а не как подтверждённый отказ.
+Ручная проверка: открыть главную, дождаться статусов API/БД, нажать «Обновить», пройти пункты меню,
+обновить вложенный URL и открыть неизвестный frontend-маршрут. Для проверки auth использовать
+браузерный клиент/API-клиент с cookie jar по описанному контракту; страницы входа пока нет.
 
-### Разработка frontend
-
-При запущенном Compose:
+Для Vite при работающем Compose:
 
 ```bash
 cd frontend
 SCHOOLCRM_API_PROXY_TARGET=http://127.0.0.1:8080 npm run dev
 ```
 
-Vite привязан к localhost и проксирует `/api` через Caddy. По умолчанию target для отдельного
-локального API — `http://127.0.0.1:5000`. Секреты БД во frontend не передаются.
+dotnet-ef для разработчика: dotnet tool restore; затем миграционные команды с
+--project backend/src/SchoolCRM.Infrastructure и ConnectionStrings__SchoolCrm из защищённого окружения.
+Секрет не подставлять в текст команды или исходники. Для Docker штатно используйте CLI выше.
 
-OpenAPI JSON доступен только при ASPNETCORE_ENVIRONMENT=Development по адресу
-`/api/openapi/v1.json`. В стандартном Compose используется Production, поэтому этот маршрут даёт 404.
+## Ограничения и Git
 
-## Ограничения и приёмка
+Результаты проверок и ограничения фиксируются в PROJECT_STATE.md. Прежнее предупреждение Vite
+о JS chunk примерно 816 kB (265 kB gzip) и предупреждение npm/macOS о fsevents не мешают сборке.
 
-- Foundation не является готовым школьным внедрением: авторизации и бизнес-функций нет.
-- Пустой AppDbContext не требует миграций; автоматический Migrate/EnsureCreated не вызывается.
-- Readiness проверяет соединение, а не будущую бизнес-схему или её актуальность.
-- Vite сообщает о крупном JS chunk: примерно 816 kB до сжатия, 265 kB gzip. Сборка успешна;
-  дальнейшая оптимизация загрузки не входит в текущий этап.
-- npm ci на macOS может предупредить о необязательном install script fsevents; установка и сборка проходят.
-- Реальные результаты проверок и ограничения записываются в PROJECT_STATE.md.
-- Foundation остаётся In Progress до приёмки владельцем; Authentication автоматически не начинается.
-
-## Документация и Git
-
-AGENTS.md — постоянные инструкции; REQUIREMENTS.md — требования; ARCHITECTURE.md — архитектура;
-ROADMAP.md — этапы; PROJECT_STATE.md — фактическое состояние; NEXT_STEPS.md — разрешённая задача.
-AGENTS.md и REQUIREMENTS.md в Foundation не изменялись.
-
-Git инициализирован в main. Коммиты и push выполняются только после явного разрешения владельца.
-Предлагаемый первый коммит: `chore: initialize schoolcrm foundation`.
+Stage 2 целиком не завершён: UI входа, защищённая навигация и управление пользователями требуют
+отдельного разрешения. Production-внедрение и реальные данные не разрешены этой итерацией.
+Коммит и push — только по команде владельца. Предлагаемый коммит:
+feat: add secure backend authentication with Identity.

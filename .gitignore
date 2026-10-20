@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+**/.local/
+**/data-protection-keys/
 **/bin/
 **/obj/
 **/node_modules/
