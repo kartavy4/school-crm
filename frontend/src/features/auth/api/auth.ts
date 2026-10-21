@@ -17,10 +17,10 @@ export async function getCurrentUser(signal?: AbortSignal): Promise<CurrentUser 
   }
 }
 
-async function csrfHeaders() {
+export async function csrfHeaders(signal?: AbortSignal) {
   // Tokens are identity-bound. Fetch for every action, including after login/logout;
   // never cache an anonymous token for use by an authenticated user.
-  const { data } = await apiClient.get<CsrfToken>('/auth/csrf');
+  const { data } = await apiClient.get<CsrfToken>('/auth/csrf', { signal });
   return { [data.headerName]: data.requestToken };
 }
 

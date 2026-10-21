@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { changeRequiredPassword, login, logout } from '../api/auth';
 import { currentUserKey, currentUserOptions } from './useCurrentUser';
 
-async function clearPrivateQueries(client: QueryClient) {
+export async function clearPrivateQueries(client: QueryClient) {
   // Cancel before removing so an old response cannot repopulate a previous user's cache.
   await client.cancelQueries();
   client.removeQueries({ predicate: query => query.queryKey[0] !== currentUserKey[0]

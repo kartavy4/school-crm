@@ -3,9 +3,9 @@
 **Последнее обновление:** 21.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 2.2 — Frontend Authentication
-**Текущий этап:** Stage 2.3.1 — Backend User Management: реализован, ожидает Code Review владельца
-**Следующее действие:** Code Review Stage 2.3.1; Stage 2.3.2 не начат и не разрешён
+**Последний принятый этап:** Stage 2.3.1 — Backend User Management (Code Review, commit и push подтверждены владельцем)
+**Текущий этап:** Stage 2.3.2 — React User Management: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 2.3.2 и приёмка владельцем
 
 ---
 
@@ -380,12 +380,12 @@ AGENTS/REQUIREMENTS/ARCHITECTURE не менялись; в ARCHITECTURE оста
 
 ## 9. Текущее состояние
 
-Последняя принятая итерация — **Stage 2.2 — Frontend Authentication**.
-Владелец подтвердил приёмку и существующий первоначальный Admin в задании 2.3.1.
-Backend User Management реализован и проверен, ожидает Code Review владельца; подробности — §15.
+Последняя принятая итерация — **Stage 2.3.1 — Backend User Management**.
+В задании 2.3.2 владелец подтвердил независимый Code Review без блокирующих замечаний,
+приёмку, выполненные commit и push. Подробности backend — §15; текущая React-итерация — §16.
 Development-БД получила только новую аддитивную миграцию, прежние поля пользователей и роли
 сохранены. Первоначальный Admin и его пароль не изменены.
-Следующее действие — проверка владельцем Stage 2.3.1. Stage 2.3.2 требует отдельного задания.
+Stage 2.3.2 реализован, ожидает независимого Code Review. Следующий этап не разрешён.
 
 ## 10. Историческая область принятого Stage 2.2
 
@@ -419,8 +419,9 @@ Stage 2.2 не должен включать:
 - Полноценное управление пользователями.
 - Несогласованные новые функции.
 
-Stage 2.3.1 отдельно разрешён владельцем 21.10.2026 и реализован в текущей итерации.
-Stage 2.3.2 и новые бизнес-модули автоматически не разрешаются.
+Stage 2.3.1 отдельно разрешён владельцем 21.10.2026 и впоследствии принят (§15).
+Stage 2.3.2 отдельно разрешён заданием владельца и реализован (§16).
+Новые бизнес-модули автоматически не разрешаются.
 
 ## 11. Принципы Code Review
 
@@ -529,8 +530,9 @@ ChatGPT должен помогать принимать технические 
 
 ## 15. Stage 2.3.1 — Backend User Management
 
-**Статус:** реализован и проверен 21.10.2026, ожидает независимого Code Review и приёмки владельца.
-Stage 2.3.2 — Not Started / Not Authorized. Коммит и push не выполнялись.
+**Статус:** Completed / Accepted. Реализован и проверен 21.10.2026. В задании Stage 2.3.2
+владелец подтвердил независимый Code Review без блокирующих замечаний и выполненные commit/push.
+Принятый commit — `f707ee0`. Ниже сохранена история реализации и её первоначальных проверок.
 
 Добавлены GET /api/users и /api/users/{id}, POST /api/users, PUT /api/users/{id},
 PUT /api/users/{id}/roles, POST /api/users/{id}/disable, /enable, /reset-password.
@@ -581,10 +583,67 @@ IsActive отделён от LockoutEnd, reset/enable не снимают вре
 - В браузере проверена страница входа через Caddy; интерактивная смена пароля не выполнялась.
 - Миграция с сохранением Admin, повтор, соответствие модели: Passed.
 
-Остаются: Code Review/приёмка, проверка владельцем входа своей рабочей учётной записью,
-интерактивный браузерный парольный цикл, production HTTPS/infrastructure. Предупреждения Vite
+На момент отчёта 2.3.1 оставались: Code Review/приёмка, проверка владельцем входа своей рабочей
+учётной записью, интерактивный браузерный парольный цикл, production HTTPS/infrastructure. Предупреждения Vite
 о chunk ~884 kB / 285 kB gzip и npm/macOS fsevents не блокируют сборку. ARCHITECTURE содержит
 историческую статусную строку Stage 2.1, но архитектура не менялась.
 Полные результаты, файлы и ограничения — PROJECT_STATE.md; ручной сценарий/контракты — README.md.
 Предлагаемый коммит: `feat: add secure backend user management and required password change`.
-После отчёта остановиться; Stage 2.3.2 не начинать.
+Это историческое следующее действие после 2.3.1; актуальный результат 2.3.2 — ниже.
+
+## 16. Stage 2.3.2 — React User Management
+
+**Статус:** Implemented / Pending Independent Code Review — 21.10.2026.
+Независимый Code Review и окончательная приёмка ещё ожидаются. Владелец подтвердил ручную
+проверку создания пользователя и отдельно разрешил commit и публикацию в GitHub.
+
+Добавлен `features/users`: типы DTO, API functions, безопасные сообщения ошибок, useUsers/useUser/
+useUserOperation, UsersPage, UserActionDialog, UserDetailsDrawer, TemporaryPasswordDialog,
+компоненты ролей/статусов/дат, API/UI-тесты. `test/usersServer.ts` подменяет только Axios transport.
+Существующий Layout/Sidebar получил Admin-only «Сотрудники», Router — `/users` внутри AdminRoute
+под ProtectedRoute. Проверка сессии и required change приоритетны. Источник identity — прежний `/me`;
+новых контекстов, state managers, зависимостей, endpoints, миграций и бизнес-модулей нет.
+
+Список: серверные поиск/роль/активность/пагинация, debounce 350 мс, pageSize до 100, отдельные
+query keys параметров и ID, отмена старых GET, loading/empty/error/retry. Карточка читает GET по ID.
+Создание, профиль логин/имя, отдельные Teacher/Manager, disable/enable/reset. Все Admin-аккаунты
+защищены в UI и повторно проверяются при открытии действия; backend остаётся окончательным enforcement.
+Опасные операции подтверждаются, повторный submit блокируется, automatic mutation retry отсутствует.
+
+Переиспользованы существующие Axios, identity-bound csrfHeaders перед каждым POST/PUT и очистка
+приватных query. Успех инвалидирует Users; 401 очищает кеш/открывает login, обычный 403 сохраняет
+сессию, password_change_required перепроверяет `/me`. Ошибки не сохраняют Axios response/config.
+Потеря ответа сообщает неопределённость результата и требует обновить данные перед новым действием.
+
+Временный пароль потребляется непосредственно mutationFn, возвращающей void, и хранится только
+в transient UI state. Он скрыт, намеренно раскрывается/копируется. Его нет в query **и mutation**
+cache, URL, Router state, storage, логах и документах. Закрытие/уход/смена identity/logout удаляют
+состояние; abort и проверка identity отсекают поздний ответ. Abort не гарантирует отмену действия
+на сервере. Пережившая потерю ответа операция может потребовать осознанного нового reset.
+
+Фактически выполнены:
+
+- npm ci/typecheck/build/audit: Passed, audit 0 vulnerabilities; **82 frontend passed, 0 failed/skipped**.
+- Backend restore/build: Passed, 0 ошибок/предупреждений. Хостовый test: 23 unit + 12 integration,
+  31 DB case skipped; отдельный Docker harness: **23 unit + 54 PostgreSQL integration passed,
+  0 failed / 0 skipped**. Backend исходники не изменены.
+- Compose config/build, отдельное tmpfs PostgreSQL/API/Caddy healthy, HTTP smoke включая `/users`.
+  OpenAPI и DTO сверены с TypeScript. Рабочий Compose/пользователи/volumes не изменены.
+- Настоящий браузер: Admin login/list/create Teacher, masked password/reveal/close/reload, edit,
+  Teacher+Manager, disable/enable/reset/logout, обязательная смена временного пароля, новый login,
+  отсутствие раздела и 403 у Teacher+Manager, в том числе после reload.
+- 1280×800 и 320×760: страница и форма без горизонтального переполнения документа;
+  таблица прокручивается внутри области. 0 browser errors; известные тестовые пароли не найдены в API logs.
+- git diff --check: Passed. Временные тестовые ресурсы и реквизиты удалены после проверки.
+
+Ограничения: независимый review и приёмка 2.3.2, Production — Not Verified.
+Ручная проверка создания пользователя подтверждена владельцем.
+Production HTTPS/сертификаты/KnownProxies/firewall/backup остаются отдельными задачами. Vite chunk
+~1211 kB / 386 kB gzip и fsevents warning не блокируют сборку; разделение загрузки можно обсудить
+отдельно. Историческая строка 2.1 в ARCHITECTURE не менялась. Прежние решения и история сохранены.
+
+Git: ветка main, исходный HEAD f707ee0. По отдельному прямому указанию владельца разрешены
+коммит `feat: add admin employee management UI` и публикация в `kartavy4/school-crm`, ветка main.
+Это разрешение не означает завершения независимого Code Review.
+Следующий шаг владельца: независимый Code Review, остальные ручные проверки README и приёмка.
+Stage 3.1 «Кабинеты» следует по ROADMAP, но не разрешён и не начат автоматически.

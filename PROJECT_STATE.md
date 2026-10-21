@@ -1,10 +1,10 @@
 # SchoolCRM — Project State
 
-**Версия:** 1.4
+**Версия:** 1.5
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 2.3.1 — Backend User Management: реализован, ожидает Code Review владельца
-**Foundation / Stage 2.1 / Stage 2.2:** Completed / Accepted
-**Stage 2.3.2:** Not Started / Not Authorized
+**Текущий этап:** Stage 2.3.2 — React User Management: Implemented / Pending Independent Code Review
+**Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
+**Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
 **Дата:** 21.10.2026
 
 ## 1. Область и история
@@ -17,7 +17,9 @@ Foundation и Backend Authentication приняты ранее; приёмка S
 
 Stage 2.3.1 реализует только backend управления сотрудниками и минимальную совместимость
 React с обязательной сменой пароля. Интерфейс управления сотрудниками, бизнес-модули,
-ученики и учебные данные не добавлены. Code Review и приёмка текущего этапа ещё не выполнены.
+ученики и учебные данные не добавлены. В §2–7 сохранён исторический отчёт этой итерации.
+Stage 2.3.1 теперь принят владельцем, commit/push подтверждены в задании Stage 2.3.2.
+Результат новой frontend-итерации приведён в §8.
 
 История проверок: Stage 2.1 — 9 unit + 40 integration; Stage 2.2 — те же backend tests,
 37 frontend tests, builds/Compose и браузерный login/logout на изолированной PostgreSQL.
@@ -133,7 +135,7 @@ Users endpoints для anonymous/Manager/Teacher, CSRF отсутствующи�
 при закрытии формы: завершение упрощено до штатного logout/возврата к login, без лишнего
 состояния маршрута. Финальные прогоны успешны. Первоначальные ошибки не засчитываются как Passed.
 
-## 6. Ограничения и следующий шаг
+## 6. Ограничения и следующий шаг — исторический отчёт Stage 2.3.1
 
 - Ожидается независимый Code Review и приёмка владельца Stage 2.3.1.
 - Вход с рабочей учётной записью владельца и интерактивная браузерная смена пароля — Not Verified.
@@ -146,7 +148,7 @@ Users endpoints для anonymous/Manager/Teacher, CSRF отсутствующи�
 - Временное HTTP/browser-окружение использовало только вымышленные данные и отдельную PostgreSQL
   в tmpfs. Его ресурсы и реквизиты удалены после проверки; рабочий Compose продолжает работать.
 
-## 7. Изменённые файлы и Git
+## 7. Изменённые файлы и Git — исторический отчёт Stage 2.3.1
 
 Изменены/добавлены 33 файла. Production dependencies и lockfiles не менялись.
 
@@ -189,3 +191,103 @@ scripts/smoke.mjs
 Коммит и push не выполнялись. Предлагаемый коммит:
 `feat: add secure backend user management and required password change`.
 Следующее действие — Code Review владельца по README; Stage 2.3.2 не начинать автоматически.
+
+## 8. Stage 2.3.2 — React User Management, 21.10.2026
+
+**Implemented / Pending Independent Code Review.** Окончательная приёмка владельцем не выполнена.
+Прежние статусы 2.3.1/2.3.2 в документации отставали от подтверждения владельца и актуализированы.
+Историческая строка 2.1 в ARCHITECTURE.md сохранена; архитектура и требования не менялись.
+Backend, миграции, зависимости и рабочая БД не изменены.
+
+### Реализация и безопасность
+
+- `/users` и пункт Sidebar доступны только Admin из единого `/me`. AdminRoute вложен
+  в ProtectedRoute: проверка сессии и обязательная смена пароля приоритетны. Teacher, Manager
+  и Teacher+Manager видят 403 без запроса Users; Admin с дополнительной ролью допущен.
+- `features/users`: DTO/API/hooks, UsersPage, UserDetailsDrawer, UserActionDialog,
+  TemporaryPasswordDialog, компоненты ролей/статусов/дат, API и UI-тесты.
+- Серверные поиск (debounce 350 мс), фильтры роли/активности и пагинация 10/20/50/100.
+  Параметры входят в query key, прежние GET отменяются. Поиск/фильтры/размер страницы
+  сбрасывают страницу; опустевшая последняя страница корректируется. Есть loading/empty/
+  no-results/error/retry. Горизонтальная прокрутка ограничена таблицей.
+- Карточка через GET по ID, обновление и 404. UTC-даты показаны в зоне браузера;
+  для прежних аккаунтов объясняется дата миграции вместо исторической регистрации.
+- Создание, отдельные формы логина/имени и Teacher/Manager, disable/enable/reset.
+  Опасные действия подтверждаются. Перед действием существующий аккаунт читается по ID;
+  Admin защищён от любых изменений, включая несколько ролей. Reset выключенного недоступен.
+- Существующие Axios, cookie auth, csrfHeaders и очистка приватных query переиспользованы.
+  Перед каждым POST/PUT — свежий identity-bound CSRF с серверным headerName и AbortSignal.
+  Нового auth store/CSRF-клиента/permission engine нет.
+- Keys: `['users','list',params]`, `['users','detail',id]`. Успех инвалидирует только Users.
+  Нет optimistic updates, polling и automatic mutation retry; синхронный guard блокирует
+  двойной submit. Сеть/5xx объясняют неопределённый результат и предлагают обновить данные.
+- 400/401/403/404/409/429/5xx дают безопасные русские сообщения без тела ответа. 401 очищает
+  приватные query и возвращает login. Обычный 403 сохраняет сессию. Специальный код
+  password_change_required перепроверяет `/me` для прежней обязательной формы.
+- Create/reset потребляют ответ внутри mutationFn, возвращающей **void**: пароль отсутствует
+  в query и mutation cache. Он живёт только в состоянии открытого UI, скрыт по умолчанию;
+  просмотр/clipboard требуют отдельного нажатия. Ошибка clipboard обработана.
+- Закрытие, уход, смена identity и logout удаляют компонент/состояние. Незавершённая операция
+  получает abort; поздний ответ игнорируется. Abort не гарантирует отмену уже принятой сервером
+  операции. Секрет не пишется в storage, URL, Router state, логи или документацию.
+
+### Проверки — фактически выполнены
+
+| Проверка | Результат |
+|---|---|
+| `cd frontend && npm ci` | Passed, lockfile сохранён, прежнее предупреждение fsevents |
+| `npm run typecheck` | Passed |
+| `npm test` | **82 passed, 0 failed / 0 skipped**, 41 прежний + 41 новый сценарий |
+| `npm run build` | Passed; JS ~1211 kB / 386 kB gzip, chunk warning |
+| `npm audit` | 0 vulnerabilities |
+| `dotnet restore backend/SchoolCRM.slnx --locked-mode` | Passed |
+| `dotnet build backend/SchoolCRM.slnx --no-restore` | Passed, 0 ошибок / предупреждений |
+| `dotnet test backend/SchoolCRM.slnx --no-build` | 23 unit + 12 integration passed, 31 DB case skipped без подключения |
+| `node scripts/test-backend.mjs` | **23 unit + 54 PostgreSQL integration passed, 0 failed / 0 skipped** |
+| `docker compose config --quiet` / `docker compose build` | Passed |
+| `node scripts/auth-browser-environment.mjs` | Отдельные PostgreSQL/API/Caddy healthy; БД и keys в tmpfs |
+| `SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs` | Passed, включая `/users`, health/auth/CSRF/OpenAPI/local assets/SPA |
+| Development OpenAPI | Восемь Users операций и DTO сверены с TypeScript и исходным C# |
+| Реальный браузер/Caddy | Admin login/list/create Teacher/edit/Teacher+Manager/disable/enable/reset, masked/reveal password, close/reload/logout, обязательная смена, новый login, 403 и отсутствие Sidebar у Teacher+Manager после reload |
+| Responsive | 1280×800 и 320×760, scrollWidth=clientWidth; форма на 320 px без переполнения |
+| Логи | 0 browser errors; известные bootstrap/временный/новый тестовые пароли отсутствуют в логах API |
+| `git diff --check` | Passed |
+
+Тесты используют реальные Ant Form/Modal/Drawer, Router, Query, hooks и Axios, подменён только
+транспорт. Проверяются роли, пагинация/фильтры/debounce/поздний поиск, валидация, payload/CSRF,
+конфликты, подтверждения, двойной submit, отсутствие retry, оба кеша/clipboard, настоящий logout
+и поздний reset после navigation/logout. Первые прогоны выявили ошибки TypeScript и тестовых
+обращений к Ant Design; они исправлены. Финальные прогоны успешны, первоначальные — не Passed.
+
+### Ограничения, изменённые файлы и Git
+
+Независимый Code Review/приёмка 2.3.2, рабочий аккаунт владельца и Production — **Not Verified**.
+Проверки использовали только вымышленных сотрудников в отдельной БД. Рабочие БД/пользователи/
+volumes не изменены. Временное окружение и реквизиты удалены после проверки.
+Chunk вырос из-за административных Ant Design компонентов; разделение загрузки можно согласовать
+отдельно. Stage 3, новые бизнес-модули и зависимости не добавлены.
+
+Изменены: AppRouter, AppLayout, AuthRoutes, auth/api/auth.ts (экспорт/abort прежнего CSRF),
+auth/hooks/useAuthMutations.ts (экспорт прежней очистки), styles.css, scripts/smoke.mjs и пять
+документов PROJECT_STATE/NEXT_STEPS/CHATGPT_HANDOFF/ROADMAP/README.
+Добавлены: features/users/{types.ts,api/{users.ts,errors.ts,users.test.ts},hooks/useUsers.ts,
+components/{UsersPage.tsx,UserActionDialog.tsx,UserDetailsDrawer.tsx,TemporaryPasswordDialog.tsx,
+UserDisplay.tsx,Users.test.tsx}} и test/usersServer.ts.
+
+Ветка `main`, исходный HEAD `f707ee0` — принятый Stage 2.3.1. Владелец отдельно разрешил
+фиксацию и публикацию Stage 2.3.2 в `kartavy4/school-crm`, ветка `main`, с сообщением
+`feat: add admin employee management UI`. Независимый Code Review и приёмка ещё ожидаются.
+
+## 9. Основной локальный адрес после Stage 2.3.2
+
+По обращению владельца проверено: основной Compose оставался healthy на `http://127.0.0.1:8080`,
+но web-контейнер обслуживал предыдущую сборку. `18080` использовался только для временного
+fixture и после его удаления недоступен; основной порт не менялся.
+
+Выполнено `docker compose up -d --no-deps --build --wait schoolcrm-web`: обновлён только
+frontend/Caddy. API и PostgreSQL не пересоздавались, пользователи и volumes не изменялись.
+`node scripts/smoke.mjs` на основном `8080` — Passed, включая health и `/users`.
+Проверено точное совпадение обслуживаемого JS с текущей frontend/dist и наличие Users UI.
+README поясняет разницу портов и команду обновления только frontend.
+Владелец подтвердил успешную ручную проверку создания пользователя. После подготовки архива
+он отдельно разрешил commit и публикацию в GitHub; это не подтверждение независимого Code Review.

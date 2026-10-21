@@ -1,4 +1,4 @@
-import { Alert, Button, Space, Spin, Typography } from 'antd';
+import { Alert, Button, Result, Space, Spin, Typography } from 'antd';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { authErrorMessage } from '../api/errors';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -34,4 +34,12 @@ export function LoginRoute() {
   if (session.data?.mustChangePassword) return <RequiredPasswordChangePage />;
   if (session.data) return <Navigate to={safeReturnPath(location.state?.from)} replace />;
   return <Outlet />;
+}
+
+// Nested beneath ProtectedRoute so session checking and required password change take priority.
+export function AdminRoute() {
+  const session = useCurrentUser();
+  if (!session.data?.roles.includes('Admin')) return <Result status="403" title="Доступ запрещён"
+    subTitle="Управление сотрудниками доступно только IT-администратору." />;
+  return <Outlet key={session.data.id} />;
 }

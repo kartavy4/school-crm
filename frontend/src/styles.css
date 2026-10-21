@@ -32,6 +32,13 @@ body { margin: 0; min-width: 320px; }
 .user-roles { font-size: 12px; }
 .logout-error { position: fixed; top: 80px; right: 24px; left: 24px; max-width: 640px; margin-left: auto; z-index: 100; }
 a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offset: 3px; }
+.app-content, .app-shell > .ant-layout { min-width: 0; }
+.users-page .ant-card, .users-page .ant-space-item { min-width: 0; }
+.users-filters { margin-bottom: 24px; }
+.users-filters .ant-input-affix-wrapper { width: 260px; }
+.users-filters .ant-select { width: 180px; }
+.users-page .ant-table-cell { overflow-wrap: anywhere; }
+.protected-admin { font-size: 12px; }
 @media (max-width: 991px) { .menu-toggle { display: inline-flex; } }
 @media (max-width: 640px) {
   .app-header { padding: 0 24px; }
@@ -41,4 +48,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
   .app-content { padding: 24px 16px; }
   .page-heading { align-items: flex-start; }
   .page-heading h2 { font-size: 24px; }
+  .users-heading { flex-direction: column; }
+  .users-filters, .users-filters > .ant-space-item, .users-filters .ant-input-affix-wrapper, .users-filters .ant-select { width: 100%; }
 }

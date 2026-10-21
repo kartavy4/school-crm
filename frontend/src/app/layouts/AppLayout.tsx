@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Layout, Menu, Space, Typography } from 'antd';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { UserMenu } from '../../features/auth/components/UserMenu';
+import { useCurrentUser } from '../../features/auth/hooks/useCurrentUser';
 
 const navigation = [
   { key: '/', title: 'Главная' },
@@ -12,6 +13,8 @@ const navigation = [
 ];
 
 export function AppLayout() {
+  const { data: user } = useCurrentUser();
+  const items = user?.roles.includes('Admin') ? [...navigation, { key: '/users', title: 'Сотрудники' }] : navigation;
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   return (
@@ -24,7 +27,7 @@ export function AppLayout() {
         </Link>
         <div className="navigation-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
         <nav id="primary-navigation" aria-label="Основная навигация">
-          <Menu mode="inline" selectedKeys={[pathname]} items={navigation.map(item => ({
+          <Menu mode="inline" selectedKeys={[pathname]} items={items.map(item => ({
             key: item.key,
             label: <Link to={item.key}>{item.title}</Link>,
           }))} />

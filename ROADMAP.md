@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 2.3.1 — Backend User Management (реализован, ожидает Code Review владельца)
+**Текущий этап:** 2.3.2 — React User Management (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -157,7 +157,7 @@ SchoolCRM решает три основные задачи:
 
 ## 5. Этап 2 — Authentication & Authorization
 
-**Статус:** In Progress — 2.1 и 2.2 приняты; 2.3.1 реализован, ожидает Code Review
+**Статус:** In Progress — 2.1, 2.2 и 2.3.1 приняты; 2.3.2 реализован, ожидает независимого Code Review
 
 ### Цель
 
@@ -166,7 +166,7 @@ SchoolCRM решает три основные задачи:
 ### Задачи
 
 - [x] Подключить ASP.NET Core Identity.
-- [x] Реализовать создание пользователей администратором (2.3.1; ожидает Code Review).
+- [x] Реализовать создание пользователей администратором (2.3.1 принят, UI 2.3.2 ожидает Code Review).
 - [x] Реализовать вход.
 - [x] Реализовать выход.
 - [x] Настроить cookie authentication.
@@ -199,7 +199,8 @@ logout с отменой запросов и очисткой кеша. Backend 
 
 ### Итерация 2.3.1 — Backend User Management
 
-Реализована и проверена 21.10.2026, **ожидает Code Review владельца**.
+**Completed / Accepted.** Независимый Code Review, commit и push подтверждены владельцем
+в задании Stage 2.3.2. Реализована и проверена 21.10.2026.
 Добавлены Admin-only Users API: ограниченная пагинация, поиск/фильтры, создание/изменение,
 роли Teacher/Manager, disable/enable и административный reset-password. Аккаунты с ролью Admin
 защищены от всех изменений через обычный API. Временные пароли случайны, выдаются один раз;
@@ -210,9 +211,15 @@ logout с отменой запросов и очисткой кеша. Backend 
 
 ### Итерация 2.3.2 — Frontend User Management
 
-Not Started / Not Authorized. Интерфейс списка сотрудников, создания, редактирования и ролей
-не реализован. Требуется отдельное задание после Code Review 2.3.1.
-Stage 2 целиком не завершён; бизнес-модули остаются вне текущей итерации.
+**Implemented / Pending Independent Code Review — 21.10.2026.** Добавлены Admin-only `/users`
+и Sidebar, серверные список/поиск/фильтры/пагинация, карточка, создание, профиль, Teacher/Manager,
+disable/enable/reset с подтверждением. Временный пароль скрыт и существует только в открытом UI,
+не попадает в query/mutation cache. Переиспользованы auth, Axios и свежий CSRF; backend сохранён.
+Проверены 82 frontend tests, 23 unit + 54 PostgreSQL integration, builds/audit/Compose/HTTP smoke
+и браузерный lifecycle в disposable fixture, включая required change и запрет Teacher+Manager.
+Подробности — PROJECT_STATE.md §8. Владелец подтвердил проверку создания пользователя
+и отдельно разрешил commit/публикацию в GitHub. Независимый review и приёмка ещё ожидаются.
+Stage 2 целиком пока не принят; Stage 3.1 и остальные бизнес-модули не разрешены автоматически.
 
 ### Критерии завершения
 
