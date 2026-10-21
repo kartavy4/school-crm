@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { apiClient } from '../../../api/client';
-import type { CurrentUser, LoginRequest } from '../types';
+import type { ChangePasswordRequest, CurrentUser, LoginRequest } from '../types';
 
 interface CsrfToken {
   requestToken: string;
@@ -39,4 +39,9 @@ export async function logout(): Promise<void> {
     if (axios.isAxiosError(error) && error.response?.status === 401) return;
     throw error;
   }
+}
+
+export async function changeRequiredPassword(request: ChangePasswordRequest): Promise<void> {
+  const headers = await csrfHeaders();
+  await apiClient.post('/auth/change-password', request, { headers });
 }

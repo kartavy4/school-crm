@@ -4,7 +4,7 @@ import { apiClient } from '../api/client';
 import type { CurrentUser } from '../features/auth/types';
 
 export const testUser: CurrentUser = {
-  id: 'fictional-user', userName: 'fictional', displayName: 'Тестовый сотрудник', roles: ['Admin', 'Teacher'],
+  id: 'fictional-user', userName: 'fictional', displayName: 'Тестовый сотрудник', roles: ['Admin', 'Teacher'], mustChangePassword: false,
 };
 
 export function httpError(status: number, title = '') {
@@ -23,6 +23,8 @@ export function mockAuthServer() {
     loginError: null as unknown,
     logoutError: null as unknown,
     csrfError: null as unknown,
+    passwordChangeError: null as unknown,
+    loginUser: testUser,
     meCalls: 0, csrfCalls: 0, loginCalls: 0, logoutCalls: 0,
   };
   const adapter = vi.fn(async (config: AxiosRequestConfig) => {
@@ -42,12 +44,16 @@ export function mockAuthServer() {
       case '/auth/login':
         server.loginCalls++;
         if (server.loginError) throw server.loginError;
-        server.user = testUser;
-        data = testUser;
+        server.user = server.loginUser;
+        data = server.user;
         break;
       case '/auth/logout':
         server.logoutCalls++;
         if (server.logoutError) throw server.logoutError;
+        server.user = null;
+        break;
+      case '/auth/change-password':
+        if (server.passwordChangeError) throw server.passwordChangeError;
         server.user = null;
         break;
       case '/health/live': data = { serviceStatus: 'healthy' }; break;

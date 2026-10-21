@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { login, logout } from '../api/auth';
+import { changeRequiredPassword, login, logout } from '../api/auth';
 import { currentUserKey, currentUserOptions } from './useCurrentUser';
 
 async function clearPrivateQueries(client: QueryClient) {
@@ -30,6 +30,20 @@ export function useLogout() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: logout,
+    retry: false,
+    gcTime: 0,
+    networkMode: 'always',
+    onSuccess: async () => {
+      await clearPrivateQueries(client);
+      client.setQueryData(currentUserKey, null);
+    },
+  });
+}
+
+export function useRequiredPasswordChange() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: changeRequiredPassword,
     retry: false,
     gcTime: 0,
     networkMode: 'always',

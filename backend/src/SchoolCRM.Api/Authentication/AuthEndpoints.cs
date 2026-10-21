@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Antiforgery;
 using SchoolCRM.Application.Authentication;
+using Microsoft.AspNetCore.Identity;
+using SchoolCRM.Application.Users;
+using SchoolCRM.Api.Users;
+using SchoolCRM.Infrastructure.Identity;
 
 namespace SchoolCRM.Api.Authentication;
 
@@ -49,6 +53,21 @@ public static class AuthEndpoints
             return user is null ? Results.Problem(statusCode: 401, title: "Требуется вход.") : Results.Ok(user);
         }).RequireAuthorization().WithSummary("Получить текущего пользователя и его роли")
             .Produces<CurrentUserResponse>().ProducesProblem(401);
+
+        group.MapPost("/change-password", async (ChangePasswordRequest request, HttpContext context,
+            UserManager<ApplicationUser> identity, IUserManagementService users, AuthSessionService sessions, CancellationToken token) =>
+        {
+            var id = identity.GetUserId(context.User);
+            var stamp = context.User.FindFirst(identity.Options.ClaimsIdentity.SecurityStampClaimType)?.Value;
+            if (!Guid.TryParse(id, out var key) || stamp is null) return Results.Problem(statusCode: 401, title: "Требуется вход.");
+            var result = await users.ChangeRequiredPasswordAsync(key, stamp, request, token);
+            if (result.Error is not null) return UserEndpoints.ToHttp(result);
+            await sessions.LogoutAsync();
+            return Results.NoContent();
+        }).RequireAuthorization().RequireRateLimiting("auth-login").AddEndpointFilter<CsrfValidationFilter>()
+            .WithSummary("Обязательно сменить временный пароль; затем требуется новый вход")
+            .Produces(204).ProducesValidationProblem().ProducesProblem(400).ProducesProblem(401)
+            .ProducesProblem(409).ProducesProblem(429);
     }
 }
 

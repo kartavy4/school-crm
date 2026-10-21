@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SchoolCRM.Infrastructure.Identity;
 using SchoolCRM.Infrastructure.Persistence;
+using SchoolCRM.Application.Users;
+using SchoolCRM.Infrastructure.Users;
 
 namespace SchoolCRM.Infrastructure;
 
@@ -25,8 +27,10 @@ public static class DependencyInjection
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddSignInManager()
+            .AddDefaultTokenProviders()
             .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IdentityInitializer>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
         return services;
     }
 }

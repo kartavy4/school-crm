@@ -23,6 +23,12 @@ public sealed class AuthSessionService(
             return null;
         }
 
+        if (!user.IsActive)
+        {
+            dummyPassword.Verify(request.Password!);
+            return null;
+        }
+
         var result = await signIn.PasswordSignInAsync(user, request.Password!,
             isPersistent: false, lockoutOnFailure: true);
         if (!result.Succeeded)
@@ -38,7 +44,7 @@ public sealed class AuthSessionService(
     {
         token.ThrowIfCancellationRequested();
         var user = await users.GetUserAsync(principal);
-        return user is null ? null : await DescribeAsync(user, token);
+        return user is null || !user.IsActive ? null : await DescribeAsync(user, token);
     }
 
     public Task LogoutAsync() => signIn.SignOutAsync();
@@ -47,7 +53,7 @@ public sealed class AuthSessionService(
     {
         token.ThrowIfCancellationRequested();
         var roles = await users.GetRolesAsync(user);
-        return new(user.Id, user.UserName!, user.DisplayName, roles.Order(StringComparer.Ordinal).ToArray());
+        return new(user.Id, user.UserName!, user.DisplayName, roles.Order(StringComparer.Ordinal).ToArray(), user.MustChangePassword);
     }
 }
 

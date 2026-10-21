@@ -419,11 +419,11 @@ public sealed class AuthenticationEndpointTests
     }
 
     [PostgreSqlFact]
-    public async Task PublicRegistrationAndBusinessProbesAreNotMappedInTheApi()
+    public async Task PublicRegistrationIsNotMappedInTheApi()
     {
         await using var database = await AuthenticationTestDatabase.CreateAsync();
         using var client = database.Factory.CreateBrowser();
-        foreach (var route in new[] { "/api/auth/register", "/api/register", "/api/users" })
+        foreach (var route in new[] { "/api/auth/register", "/api/register" })
         {
             using var response = await client.PostAsJsonAsync(route, new { userName = "fictional", password = "Unused-test-password!9aA" });
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -433,7 +433,8 @@ public sealed class AuthenticationEndpointTests
     private static async Task AssertPublicUserAsync(HttpResponseMessage response, TestAccount account, params string[] roles)
     {
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(new[] { "displayName", "id", "roles", "userName" }, body.RootElement.EnumerateObject().Select(x => x.Name).Order().ToArray());
+        Assert.Equal(new[] { "displayName", "id", "mustChangePassword", "roles", "userName" }, body.RootElement.EnumerateObject().Select(x => x.Name).Order().ToArray());
+        Assert.False(body.RootElement.GetProperty("mustChangePassword").GetBoolean());
         Assert.Equal(account.Id, body.RootElement.GetProperty("id").GetGuid());
         Assert.Equal(account.UserName, body.RootElement.GetProperty("userName").GetString());
         Assert.Equal(account.DisplayName, body.RootElement.GetProperty("displayName").GetString());

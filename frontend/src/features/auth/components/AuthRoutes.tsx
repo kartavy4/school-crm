@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { authErrorMessage } from '../api/errors';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { safeReturnPath } from '../safeReturnPath';
+import { RequiredPasswordChangePage } from './RequiredPasswordChangePage';
 
 function SessionStatus({ session }: { session: ReturnType<typeof useCurrentUser> }) {
   return (
@@ -22,6 +23,7 @@ export function ProtectedRoute() {
   const location = useLocation();
   if (session.isPending || session.isError) return <SessionStatus session={session} />;
   if (!session.data) return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
+  if (session.data.mustChangePassword) return <RequiredPasswordChangePage />;
   return <Outlet />;
 }
 
@@ -29,6 +31,7 @@ export function LoginRoute() {
   const session = useCurrentUser();
   const location = useLocation();
   if (session.isPending || session.isError) return <SessionStatus session={session} />;
+  if (session.data?.mustChangePassword) return <RequiredPasswordChangePage />;
   if (session.data) return <Navigate to={safeReturnPath(location.state?.from)} replace />;
   return <Outlet />;
 }

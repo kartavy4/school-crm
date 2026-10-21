@@ -209,3 +209,58 @@ it('does not clear the session when logout fails, and can safely retry CSRF', as
   await screen.findByLabelText('Логин');
   expect(mock.server.csrfCalls).toBe(2);
 });
+
+it('requires password change after login before showing protected content', async () => {
+  mock.server.loginUser = { ...testUser, mustChangePassword: true };
+  openApp('/equipment');
+  const user = await fillLogin();
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  await screen.findByRole('heading', { name: 'Смените временный пароль' });
+  expect(screen.queryByRole('heading', { name: 'Оборудование' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Меню пользователя' })).toBeNull();
+});
+
+it('restores a restricted session, changes password and clears private cache before a new login', async () => {
+  mock.server.user = { ...testUser, mustChangePassword: true };
+  const { client } = openApp('/tasks');
+  client.setQueryData(['private', 'previous-user'], { private: true });
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Временный пароль'), 'temporary-test');
+  await user.type(screen.getByLabelText('Новый пароль'), 'Permanent-test-123!');
+  await user.type(screen.getByLabelText('Повторите новый пароль'), 'Permanent-test-123!');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  await screen.findByRole('heading', { name: 'Вход в систему' });
+  expect(client.getQueryData(currentUserKey)).toBeNull();
+  expect(client.getQueryData(['private', 'previous-user'])).toBeUndefined();
+  const post = mock.adapter.mock.calls.find(([config]) => config.url === '/auth/change-password')![0];
+  expect(post.headers?.['X-CSRF-TOKEN']).toBe('user-csrf');
+  expect(JSON.parse(post.data)).toEqual({ currentPassword: 'temporary-test', newPassword: 'Permanent-test-123!' });
+  expect(screen.getByLabelText('Текущий путь').textContent).toBe('/login');
+});
+
+it('validates password confirmation and preserves the restricted session on server rejection', async () => {
+  mock.server.user = { ...testUser, mustChangePassword: true };
+  mock.server.passwordChangeError = httpError(400);
+  const { client } = openApp('/login');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Временный пароль'), 'temporary-test');
+  await user.type(screen.getByLabelText('Новый пароль'), 'Permanent-test-123!');
+  await user.type(screen.getByLabelText('Повторите новый пароль'), 'different-test');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  await screen.findByText('Пароли не совпадают');
+  expect(mock.adapter.mock.calls.some(([config]) => config.url === '/auth/change-password')).toBe(false);
+  await user.clear(screen.getByLabelText('Повторите новый пароль'));
+  await user.type(screen.getByLabelText('Повторите новый пароль'), 'Permanent-test-123!');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  await screen.findByText('Проверьте требования к новому паролю. Он должен отличаться от временного.');
+  expect(client.getQueryData(currentUserKey)).toEqual(mock.server.user);
+  expect(mock.adapter.mock.calls.filter(([config]) => config.url === '/auth/change-password')).toHaveLength(1);
+});
+
+it('lets a restricted user logout without changing the password', async () => {
+  mock.server.user = { ...testUser, mustChangePassword: true };
+  openApp('/tasks');
+  await userEvent.click(await screen.findByRole('button', { name: 'Выйти' }));
+  await screen.findByLabelText('Логин');
+  expect(mock.server.logoutCalls).toBe(1);
+});

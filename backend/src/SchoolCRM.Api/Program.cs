@@ -1,5 +1,6 @@
 using SchoolCRM.Api;
 using SchoolCRM.Api.Authentication;
+using SchoolCRM.Api.Users;
 using SchoolCRM.Infrastructure;
 using SchoolCRM.Infrastructure.Persistence;
 using Serilog;
@@ -36,7 +37,7 @@ app.UseStatusCodePages(context => Results.Problem(statusCode: context.HttpContex
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/auth"))
+    if (context.Request.Path.StartsWithSegments("/api/auth") || context.Request.Path.StartsWithSegments("/api/users"))
     {
         context.Response.Headers.CacheControl = "no-store";
         if (!app.Environment.IsDevelopment() && !context.Request.IsHttps)
@@ -48,6 +49,21 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true &&
+        context.Items[AccountCookieValidation.PasswordChangeRequired] is true &&
+        context.Request.Path.StartsWithSegments("/api") &&
+        !new[] { "/api/auth/csrf", "/api/auth/me", "/api/auth/logout", "/api/auth/change-password" }
+            .Contains(context.Request.Path.Value?.TrimEnd('/'), StringComparer.OrdinalIgnoreCase))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        await Results.Problem(statusCode: 403, title: "Необходимо сменить временный пароль.",
+            extensions: new Dictionary<string, object?> { ["code"] = "password_change_required" }).ExecuteAsync(context);
+        return;
+    }
+    await next(context);
+});
 app.UseAuthorization();
 app.UseRateLimiter();
 
@@ -58,6 +74,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapFoundationHealthChecks();
 app.MapAuthenticationEndpoints();
+app.MapUserEndpoints();
 app.Run();
 
 public partial class Program;

@@ -4,8 +4,9 @@ SchoolCRM — локальная система для IT-заявок, учёт
 
 **Foundation:** принят владельцем и загружен на GitHub.
 **Stage 2.1:** Backend Authentication принят владельцем.
-**Текущий этап:** Stage 2.2 — Frontend Authentication: технически реализован и проверен, ожидает приёмки.
-**Stage 2.3:** не разрешён; управления пользователями пока нет.
+**Stage 2.2:** Frontend Authentication принят владельцем (подтверждено в задании 2.3.1).
+**Текущий этап:** Stage 2.3.1 — Backend User Management: реализован, ожидает Code Review владельца.
+**Stage 2.3.2:** не начат и не разрешён.
 
 ## Реализовано
 
@@ -13,7 +14,9 @@ SchoolCRM — локальная система для IT-заявок, учёт
 - ASP.NET Core Identity, PostgreSQL/EF Core, миграция семи таблиц Identity.
 - Пользователь: Guid, логин, отображаемое имя сотрудника; несколько ролей на пользователя.
 - Роли Admin, Manager, Teacher и отдельные серверные политики с такими же именами.
-- Cookie authentication, CSRF для login/logout, lockout и ограничение частоты входа.
+- Cookie authentication, CSRF для login/logout/Users API/смены пароля, lockout и ограничение частоты входа.
+- Admin-only Users API: поиск, пагинация, роли Teacher/Manager, disable/enable, временный пароль и reset.
+- Обязательная смена временного пароля; отзыв cookies при следующем запросе после изменения stamp.
 - Явные CLI-команды миграции и первоначального создания администратора.
 - Постоянные ключи Data Protection; в Production обязательно шифрование сертификатом.
 - Serilog, безопасные ProblemDetails, OpenAPI только в Development, health endpoints.
@@ -42,6 +45,8 @@ Identity/EF Core 10.0.13, Npgsql provider 10.0.3. Локальный dotnet-ef 1
 node scripts/create-local-env.mjs
 docker compose config --quiet
 docker compose build
+docker compose up -d --wait schoolcrm-db
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
 docker compose up -d --wait
 docker compose ps
 ```
@@ -61,7 +66,10 @@ Production; переключение сделано явно только в л�
 docker compose run --rm --no-deps schoolcrm-api --migrate-database
 ```
 
-Команда добавляет Identity-схему в настроенную БД; она не создаёт администратора.
+Команда применяет Identity-миграции в настроенной БД; она не создаёт администратора.
+Миграция 20261021052133_UserManagement добавляет IsActive=true, MustChangePassword=false,
+CreatedAt и UpdatedAt, сохраняя пользователей, пароли и роли. CreatedAt прежних пользователей
+равен времени миграции: прежняя схема не хранила эту дату. Применяйте миграции до запуска нового API.
 Перед применением к БД с ценными данными необходимы резервная копия и просмотр миграции.
 Readiness пока проверяет подключение к PostgreSQL, а не актуальность схемы.
 
@@ -120,17 +128,18 @@ docker compose run --rm --no-deps \
 API-контейнер работает от непривилегированного пользователя. На Linux файл должен быть доступен
 UID контейнера (по умолчанию 1654); настройте владельца/ACL адресно, не открывайте чтение всем.
 После успешной инициализации удалите временный файл пароля и снимите mount из своих конфигураций.
-Не добавляйте пароль в .env, Git, shell history, образ или логи. В этой итерации агент не создаёт
-Admin в рабочей БД. Автотесты создают только случайные вымышленные аккаунты в отдельном сервере БД.
+Не добавляйте пароль в .env, Git, shell history, образ или логи. В этой итерации агент не создаёт и не меняет
+Admin в рабочей БД; существующая учётная запись владельца сохраняется. Автотесты создают только случайные вымышленные аккаунты в отдельном сервере БД.
 
 ## Контракт API
 
 | Endpoint | Доступ / результат |
 |---|---|
 | GET /api/auth/csrf | Анонимно; 200 {requestToken, headerName}, CSRF cookie |
-| POST /api/auth/login | JSON {userName,password} и CSRF; 200 текущий пользователь + session cookie |
+| POST /api/auth/login | JSON {userName,password} и CSRF; 200 текущий пользователь с mustChangePassword + session cookie |
 | POST /api/auth/logout | Авторизация и свежий CSRF; 204, удаление cookie текущего браузера |
-| GET /api/auth/me | Авторизация; 200 {id,userName,displayName,roles} |
+| GET /api/auth/me | Авторизация; 200 {id,userName,displayName,roles,mustChangePassword} |
+| POST /api/auth/change-password | Ограниченная сессия, CSRF, JSON {currentPassword,newPassword}; 204 + logout |
 | GET /api/health/live | Анонимно; 200, без обращения к БД |
 | GET /api/health/ready | Анонимно; 200 при соединении с БД, иначе безопасный 503 |
 
@@ -144,7 +153,7 @@ Admin в рабочей БД. Автотесты создают только с�
 операцию, 429 — частота входа превышена (Retry-After). Ответы — ProblemDetails, auth — no-store.
 Неверный пароль, отсутствующий логин и блокировка дают одинаковую ошибку без раскрытия аккаунта.
 Неверный JSON получает безопасный 400. Пароли, хеши, security stamps и внутренние исключения не
-включаются в API. Публичной регистрации и общего CRUD пользователей нет.
+включаются в API. Публичной регистрации нет. Users API доступен только Admin.
 
 React получает CSRF перед **каждым** login/logout и использует `headerName` из ответа сервера.
 Токен живёт только в рамках операции и не кешируется; поэтому logout после login автоматически
@@ -159,19 +168,91 @@ React получает CSRF перед **каждым** login/logout и испо
 Сетевая ошибка `/me` показывает повторную проверку, не выдавая её за logout. 403 не означает 401.
 Автоматического polling/retry auth нет; повторная проверка возможна при фокусе/восстановлении сети.
 
-Пять неуспешных попыток блокируют аккаунт на 15 минут. Дополнительно допускается 20 запросов login
+Пять неуспешных попыток блокируют аккаунт на 15 минут. Дополнительно допускается суммарно 20 запросов login/change-password
 в минуту на IP без очереди. Счётчик аккаунта хранится в PostgreSQL; IP limiter работает в памяти
 одного процесса и сбрасывается при перезапуске. В текущей архитектуре один экземпляр API.
 Cookies HttpOnly, SameSite=Strict, host-only, Path=/; срок ticket 8 часов, без sliding expiration
 и remember-me. Secure включён всегда вне Development, в Development — при HTTPS-запросе.
-Security stamp проверяется каждые 5 минут; изменение ролей/отзыв stamp отражается в существующей
-сессии после проверки, либо сразу при новом входе. Logout удаляет cookie текущего браузера;
+Активность и SecurityStamp проверяются в БД при каждом запросе с cookie: после disable, изменения
+профиля/ролей или reset старые cookies дают 401 уже на следующем запросе. Дополнительно сохранён
+штатный Identity validator раз в 5 минут для обновления principal. Уже начавшийся запрос не прерывается. Logout удаляет cookie текущего браузера;
 он не является механизмом отзыва украденной копии cookie.
 
 Политики Admin, Manager и Teacher требуют одноимённую роль. Admin **не** проходит Manager-политику
 без отдельно назначенной роли Manager. Проверки владельца конкретной заявки/поручения будут
 добавлены вместе с этими модулями. Тестовые endpoints проверки ролей отсутствуют в production API.
 При добавлении будущих изменяющих endpoints обязательны backend-авторизация и CsrfValidationFilter.
+
+## Users API — Stage 2.3.1
+
+Все маршруты ниже требуют Admin, ответы — `Cache-Control: no-store`. Каждый POST/PUT требует
+свежий CSRF-токен из `/api/auth/csrf` в указанном сервером `headerName`, с теми же cookies.
+В Production требуется HTTPS. Manager/Teacher получают 403, анонимный клиент — 401.
+
+| Endpoint | Запрос / результат |
+|---|---|
+| GET /api/users | `{items,page,pageSize,totalCount}`; page=1, pageSize=20 по умолчанию |
+| GET /api/users/{id} | Публичная карточка пользователя |
+| POST /api/users | `{userName,displayName,roles}` → 201 `{user,temporaryPassword}`, Location карточки |
+| PUT /api/users/{id} | `{userName,displayName}` → обновлённая карточка |
+| PUT /api/users/{id}/roles | `{roles:["Teacher","Manager"]}` → обновлённая карточка |
+| POST /api/users/{id}/disable | Отключить → карточка; прежние cookies отозваны |
+| POST /api/users/{id}/enable | Включить → карточка; требуется новый login |
+| POST /api/users/{id}/reset-password | Новый `{user,temporaryPassword}`; прежний пароль/cookies отозваны |
+
+Фильтры GET: `search` (до 256 символов; подстрока логина или имени без учёта регистра), `role`
+(Admin/Manager/Teacher), `isActive` (true/false). Пагинация: page 1–1000000, pageSize 1–100.
+Порядок фиксирован: NormalizedUserName, затем Id. Пустой результат — items=[], totalCount=0.
+Карточка: `{id,userName,displayName,roles,isActive,mustChangePassword,createdAt,updatedAt}`.
+Email не обязателен; DTO не раскрывают внутренние поля Identity и не позволяют их изменять.
+
+Логин: до 256 символов, латинские буквы/цифры/`-._@+`, уникальность без учёта регистра.
+Имя: непустое, до 200 символов, без управляющих символов. Допустимы Teacher, Manager или обе
+роли без повторов. Назначение Admin запрещено. Все изменения любого аккаунта, уже имеющего
+Admin (включая текущего и несколько ролей), запрещены через Users API. Bootstrap CLI сохранена.
+Изменения атомарны и используют Identity, EF transaction и блокировку строки пользователя.
+
+400 — данные/UUID/CSRF; 404 — нет пользователя; 409 — занятый логин, конкурентное изменение
+или недопустимый переход. Повторное disable/enable — 409; reset отключённого пользователя — 409.
+IsActive отделён от временного lockout: enable/reset не снимают lockout после неверных паролей.
+
+Сервер генерирует временный пароль из 32 случайных байтов; стандартных паролей нет.
+Он выдаётся Admin **один раз** в ответе создания/reset и не сохраняется открытым текстом.
+Получайте его только в защищённом ответе и передавайте сотруднику лично безопасным способом.
+Не сохраняйте ответ в логах, shell history, URL, репозитории или документах; не пересылайте его
+через email/Telegram. При потере ответа выполните новый reset. В реальной сети используйте HTTPS.
+
+После login с временным паролем `mustChangePassword=true`. Сервер разрешает только csrf/me/logout
+и POST `/api/auth/change-password`; остальные `/api` запросы получают 403 с `code=password_change_required`.
+React автоматически показывает обязательную форму вместо защищённых страниц, в том числе после reload.
+POST change-password принимает `{currentPassword,newPassword}`, требует свежий CSRF и ограниченную
+сессию. Новый пароль отличается от временного и соответствует прежней Identity policy:
+12–256 символов, минимум 4 разных, оба регистра, цифра и спецсимвол. Ошибочные попытки учитывают lockout,
+а запросы используют общий auth rate limiter. Успех — 204, завершение сессии и повторный login.
+Для аккаунта без флага обязательной смены операция возвращает 409. Это не общий UI профиля.
+
+Ручная проверка API (используйте вымышленных сотрудников в disposable fixture ниже):
+
+1. Войти существующим Admin, сохранив cookies; запросить новый `/api/auth/csrf`.
+2. POST `/api/users` с собственным вымышленным логином, именем и `roles:["Teacher"]`.
+   Проверить 201/Location/no-store; временный пароль прочитать только в этом ответе.
+3. GET `/api/users?search=<логин>&role=Teacher&isActive=true&page=1&pageSize=10`, GET карточки.
+   Проверить состав полей и отсутствие секретов. Повторить создание с тем же логином: 409.
+4. В отдельном браузерном профиле войти созданным сотрудником: должна появиться форма смены.
+   До смены `/api/users` и другие закрытые `/api` недоступны; csrf/me/logout разрешены.
+   Сменить пароль, войти заново, проверить `mustChangePassword=false`.
+5. Под Admin изменить имя/логин через PUT, затем роли на Teacher+Manager. Проверить сохранённые
+   роли и 401 на старой cookie сотрудника; после нового login он по-прежнему не управляет Users.
+6. Disable сотрудника: старый `/me` и новый login дают 401. Enable: новый login работает,
+   прежняя cookie не восстанавливается. Повторные переходы дают 409.
+7. Reset: старые пароль/cookies больше не работают; новый временный пароль снова требует смены.
+8. Повторить изменяющий запрос без CSRF/с неверным токеном: 400 и отсутствие изменений.
+   Любое изменение Admin через Users API: 403; назначение роли Admin сотруднику: 400.
+9. Завершить временное окружение. Не изменять рабочую учётную запись владельца ради проверки.
+
+Запросы можно отправлять из same-origin браузерного клиента или HTTP-клиента с cookie jar;
+не помещайте реальные пароли в аргументы командной строки. Frontend Users UI на этом этапе отсутствует.
+Контракты доступны в Development OpenAPI `/api/openapi/v1.json`.
 
 ## Ключи Data Protection и Production
 
@@ -245,7 +326,7 @@ Smoke проверяет live/ready, auth без учётных данных, о
 
 Frontend-тесты используют Vitest 5 (совместим с Vite 8/Node 24), Testing Library и jsdom,
 только как dev dependencies. Компоненты работают с реальными Form/Router/Query и заменённым
-Axios transport. Проверяются 37 сценариев формы, ошибок, CSRF, текущего пользователя,
+Axios transport. Проверяется 41 сценарий формы, обязательной смены пароля, ошибок, CSRF, текущего пользователя,
 защиты/возврата маршрутов, восстановления и logout с отменой незавершённых приватных query.
 Это не заменяет браузерную интеграцию с настоящим API.
 
@@ -298,7 +379,7 @@ dotnet-ef для разработчика: dotnet tool restore; затем ми�
 Результаты проверок и ограничения фиксируются в PROJECT_STATE.md. Прежнее предупреждение Vite
 о JS chunk примерно 881 kB (285 kB gzip) и предупреждение npm/macOS о fsevents не мешают сборке.
 
-Stage 2.2 ожидает приёмки владельцем. Stage 2 целиком не завершён: управление пользователями
-относится к отдельно разрешаемому Stage 2.3. Production-внедрение и реальные данные не разрешены.
+Stage 2.3.1 реализован и ожидает Code Review владельца. Stage 2.3.2 (Users UI) не начат и требует
+отдельного разрешения. Production-внедрение и реальные данные не разрешены.
 Коммит и push — только по команде владельца. Предлагаемый коммит:
-feat: add React cookie authentication and protected routes.
+feat: add secure backend user management and required password change.

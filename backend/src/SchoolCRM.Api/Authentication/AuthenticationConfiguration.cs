@@ -31,6 +31,7 @@ public static class AuthenticationConfiguration
             options.Cookie.Path = "/";
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = false;
+            options.Events.OnValidatePrincipal = AccountCookieValidation.ValidateAsync;
             options.Events.OnRedirectToLogin = context => WriteAuthProblemAsync(context, 401, "Требуется вход.");
             options.Events.OnRedirectToAccessDenied = context => WriteAuthProblemAsync(context, 403, "Доступ запрещён.");
         });
