@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
+import { Button, Layout, Menu, Space, Typography } from 'antd';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { UserMenu } from '../../features/auth/components/UserMenu';
 
 const navigation = [
   { key: '/', title: 'Главная' },
@@ -36,14 +37,14 @@ export function AppLayout() {
             <Button className="menu-toggle" aria-label={collapsed ? 'Открыть меню' : 'Закрыть меню'}
               aria-expanded={!collapsed} aria-controls="primary-navigation"
               onClick={() => setCollapsed(value => !value)}>Меню</Button>
-            <Typography.Text>Система IT-поддержки</Typography.Text>
+            <Typography.Text className="header-caption">Система IT-поддержки</Typography.Text>
           </Space>
-          <Tag color="blue">Foundation</Tag>
+          <UserMenu />
         </Layout.Header>
         <Layout.Content className="app-content" id="main-content">
           <Outlet />
         </Layout.Content>
-        <Layout.Footer className="app-footer">SchoolCRM · Техническая основа приложения</Layout.Footer>
+        <Layout.Footer className="app-footer">SchoolCRM · IT-служба школы</Layout.Footer>
       </Layout>
     </Layout>
   );

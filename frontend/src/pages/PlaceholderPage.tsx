@@ -7,7 +7,7 @@ export function PlaceholderPage({ title, description }: { title: string; descrip
       <Typography.Paragraph type="secondary">{description}</Typography.Paragraph>
       <Card className="placeholder-card">
         <Empty description={<><Typography.Paragraph>Раздел будет реализован позднее.</Typography.Paragraph>
-          <Typography.Text type="secondary">Сейчас выполняется этап Foundation.</Typography.Text></>} />
+          <Typography.Text type="secondary">Доступны вход в систему и навигация.</Typography.Text></>} />
       </Card>
     </div>
   );

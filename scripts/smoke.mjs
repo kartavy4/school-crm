@@ -44,7 +44,7 @@ console.log('PASS anonymous auth endpoints and login CSRF rejection');
 await request('/api/health/live', 405, { method: 'POST' });
 console.log('PASS API 405');
 
-for (const path of ['/', '/tickets', '/equipment', '/classrooms', '/tasks', '/unknown-page']) {
+for (const path of ['/', '/login', '/tickets', '/equipment', '/classrooms', '/tasks', '/unknown-page']) {
   const response = await request(path);
   assert.match(response.headers.get('content-type'), /text\/html/);
   const html = await response.text();

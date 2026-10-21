@@ -3,11 +3,24 @@ import { AppLayout } from '../layouts/AppLayout';
 import { HomePage } from '../../pages/HomePage';
 import { PlaceholderPage } from '../../pages/PlaceholderPage';
 import { NotFoundPage } from '../../pages/NotFoundPage';
+import { LoginRoute, ProtectedRoute } from '../../features/auth/components/AuthRoutes';
+import { LoginPage } from '../../features/auth/components/LoginPage';
 
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<LoginRoute />}>
+        <Route path="login" element={<LoginPage />} />
+      </Route>
+      <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="tickets" element={<PlaceholderPage title="Заявки" description="Приём и обработка технических обращений сотрудников школы." />} />
@@ -16,7 +29,7 @@ export function AppRouter() {
           <Route path="tasks" element={<PlaceholderPage title="Поручения" description="Задания руководителя, приоритеты и сроки выполнения." />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-      </Routes>
-    </BrowserRouter>
+      </Route>
+    </Routes>
   );
 }

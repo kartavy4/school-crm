@@ -15,10 +15,29 @@ body { margin: 0; min-width: 320px; }
 .placeholder-card { margin-top: 24px; padding: 48px 16px; }
 .app-footer { padding: 20px 32px; color: #667085; font-size: 12px; background: transparent; }
 .menu-toggle { display: none; }
+.login-screen, .session-screen { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 32px 20px; box-sizing: border-box; background: #f5f7fa; }
+.session-screen > .ant-alert { max-width: 600px; }
+.login-container { width: 100%; max-width: 420px; }
+.login-brand { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; letter-spacing: -.6px; }
+.login-subtitle { color: #667085; text-align: center; margin: 16px auto 32px; max-width: 320px; font-size: 15px; }
+.login-card { border: 1px solid #eaecf0; box-shadow: 0 8px 28px #172b4d06; }
+.login-card .ant-card-body { padding: 32px; }
+.login-card h1.ant-typography { font-size: 24px; margin: 0 0 8px; }
+.login-card form { margin-top: 24px; }
+.login-help { text-align: center; font-size: 13px; margin: 24px 12px 0; }
+.auth-alert { margin-top: 20px; }
+.user-menu.ant-btn { height: auto; padding: 6px 10px; max-width: 380px; text-align: left; }
+.user-menu-text { display: flex; flex-direction: column; white-space: normal; line-height: 1.45; min-width: 0; }
+.user-menu-text > .ant-typography:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-roles { font-size: 12px; }
+.logout-error { position: fixed; top: 80px; right: 24px; left: 24px; max-width: 640px; margin-left: auto; z-index: 100; }
 a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offset: 3px; }
 @media (max-width: 991px) { .menu-toggle { display: inline-flex; } }
 @media (max-width: 640px) {
   .app-header { padding: 0 24px; }
+  .header-caption { display: none; }
+  .user-menu.ant-btn { max-width: 230px; }
+  .login-card .ant-card-body { padding: 24px; }
   .app-content { padding: 24px 16px; }
   .page-heading { align-items: flex-start; }
   .page-heading h2 { font-size: 24px; }

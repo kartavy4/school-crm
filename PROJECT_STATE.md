@@ -1,19 +1,22 @@
 # SchoolCRM — Project State
 
-**Версия документа:** 1.2
+**Версия документа:** 1.3
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 2.1 — Backend Authentication: реализован и проверен, ожидает приёмки владельцем
+**Текущий этап:** Stage 2.2 — Frontend Authentication: технически реализован и проверен, ожидает приёмки владельцем
 **Foundation:** Completed — принят владельцем и загружен на GitHub
-**Stage 2.2:** Not Authorized
+**Stage 2.1:** Completed / Accepted — подтверждено владельцем в задании Stage 2.2
+**Stage 2.3:** Not Authorized
 **Последнее документированное состояние:** 20.10.2026
 
 ## 1. Область работ
 
 SchoolCRM остаётся инструментом для IT-заявок, оборудования и поручений руководителя.
-Stage 0 и Foundation завершены. Владелец явно разрешил только первую итерацию Authentication —
-серверную аутентификацию. Новые бизнес-модули и frontend-страницы не добавлены.
-AGENTS.md и REQUIREMENTS.md не изменены; зависимости четырёх backend-проектов сохранены.
-В ARCHITECTURE.md изменена только запись текущего этапа; архитектурные решения сохранены.
+Stage 0, Foundation и Stage 2.1 приняты. Владелец отдельно разрешил Stage 2.2: React login,
+интеграцию существующего cookie/CSRF API, защищённые маршруты, меню пользователя и тесты.
+Новые бизнес-модули и управление пользователями не добавлены. Backend и инфраструктура
+приложения не переписаны. AGENTS.md, REQUIREMENTS.md и ARCHITECTURE.md не изменены.
+В ARCHITECTURE.md остаётся устаревшая статусная строка Stage 2.1 «ожидает приёмки»;
+текущие статусы определяются этим документом и явным заданием владельца. Архитектурных расхождений нет.
 
 ## 2. Реализованный backend
 
@@ -65,7 +68,7 @@ smoke script учитывает это. Production-конфигурацию ра
 Добавлен named volume schoolcrm_data-protection-keys по /var/lib/schoolcrm/keys, владелец —
 непривилегированный UID API. PostgreSQL volume не удалялся/не сбрасывался.
 
-Миграция применена отдельной CLI-командой к локальной Development-БД; повторный запуск подтвердил
+В Stage 2.1 миграция применена отдельной CLI-командой к локальной Development-БД; повторный запуск подтвердил
 актуальную схему. Проверены одна запись миграции и **0 пользователей**. Агент не создавал Admin
 в этой БД и не назначал владельцу пароль. Роли появятся при явном --initialize-auth владельцем.
 
@@ -75,7 +78,7 @@ scripts/test-backend.mjs запускает отдельную временну�
 
 ## 5. Выполненные проверки
 
-Все результаты ниже получены фактическим запуском 20.10.2026.
+Таблица ниже сохраняет результаты Stage 2.1 от 20.10.2026. Проверки текущей итерации приведены отдельно в §5.2.
 
 | Проверка | Результат |
 |---|---|
@@ -108,11 +111,63 @@ EphemeralKeySet), обязательная тестовая конфигурац
 приём forwarded scheme при отсутствующем адресе соединения. После исправлений выполнен полный
 успешный прогон; первоначальные неуспешные прогоны не засчитываются как успешные.
 
+### 5.1. Реализованный frontend Stage 2.2
+
+- Feature `frontend/src/features/auth`: типизированные API login/logout/me, обработка ошибок,
+  hooks TanStack Query, форма входа, границы маршрутов и меню сотрудника.
+- `/login`: русская форма Ant Design, обязательные поля до 256 символов, переключение пароля,
+  блокировка повторной отправки, loading/error states, адаптивная светлая вёрстка.
+- Единственный источник пользователя — query `['auth', 'current-user']`, GET `/api/auth/me`.
+  После POST login выполняется новый `/me`; отсутствие подтверждённой сессии даёт ошибку.
+  401 означает анонимную сессию, 403 — отказ доступа, транспортные/серверные ошибки — повторную
+  проверку без объявления logout и без удаления известного пользователя. Автоматических retry/polling auth нет.
+- До окончания начальной проверки защищённые страницы скрыты. Сохраняется исходный внутренний URL
+  с query/hash; внешние адреса, обратные слеши и циклический возврат на login отбрасываются.
+- Axios работает через существующий same-origin `/api`. Cookies остаются HttpOnly; пароли и
+  session/CSRF tokens не сохраняются в localStorage/sessionStorage. AuthContext/interceptors/JWT не добавлены.
+- CSRF `{requestToken,headerName}` получается перед каждым POST и живёт только в рамках запроса.
+  После изменения identity следующая операция получает свежий токен, поэтому анонимный токен
+  после входа не используется. При CSRF 400 пользователь повторяет действие с новым токеном;
+  автоматического повторения login/logout нет.
+- При logout сначала отменяются незавершённые query, затем удаляются все query кроме текущей
+  сессии, которая устанавливается в null. Logout 401 также завершает локальную сессию;
+  при network/403/CSRF ошибке пользователь и данные сохраняются для повторения операции.
+- Header показывает displayName и все назначенные роли: Admin — IT-специалист, Manager —
+  Руководитель, Teacher — Преподаватель. Admin не получает Manager автоматически.
+  Sidebar и страницы-заглушки сохранены; подписи Foundation на Layout/заглушках актуализированы.
+- Добавлены только dev dependencies Vitest 5, Testing Library и jsdom; совместимость с
+  существующими Node 24/Vite 8 проверена. Production dependencies не менялись.
+
+### 5.2. Проверки Stage 2.2 — фактический запуск 20.10.2026
+
+| Проверка | Результат |
+|---|---|
+| npm ci | Passed; audit: 0 vulnerabilities |
+| TypeScript / Vite production build | Passed; JS около 881 kB / 285 kB gzip |
+| npm test | **Passed: 37 тестов**, форма, ошибки, CSRF, me, маршруты, возврат, восстановление, logout/cache/cancellation |
+| dotnet restore --locked-mode / dotnet build | Passed; 0 ошибок и предупреждений |
+| node scripts/test-backend.mjs | **Passed: 9 unit + 40 integration, 0 failed, 0 skipped**, настоящая изолированная PostgreSQL |
+| docker compose config --quiet / build / up -d --wait | Passed; три рабочих сервиса healthy |
+| node scripts/smoke.mjs | Passed; live/ready, auth/CSRF, API 404/405, OpenAPI, JS/CSS, SPA fallback включая `/login` |
+| Настоящий браузер через Caddy и Identity | Passed: форма/валидация/показ пароля, неверный пароль, вход, возврат `/equipment`, обе роли, reload, redirect с login, logout, повторный вход |
+| Настоящая сетевая ошибка | Passed: остановлен только тестовый Caddy, сообщение о соединении; после запуска повторный вход успешен |
+| Responsive browser | Passed: 320×760 и 1280×800, нет горизонтальной прокрутки |
+| Изоляция и очистка browser fixture | Passed: отдельный Compose/PostgreSQL в tmpfs, случайные реквизиты вне Git, удалены только его ресурсы |
+
+Компонентные тесты заменяют только Axios transport; React Router, Ant Form и Query работают реально.
+Они не заменяют интеграцию: браузерные сценарии выполнены с настоящим API, cookie и PostgreSQL.
+Для повторения добавлен `scripts/auth-browser-environment.mjs`; это fixture, не автоматический E2E runner.
+Временный вымышленный сотрудник имел Admin + Teacher; в рабочей БД пользователи не создавались
+и не изменялись. Исправлена обнаруженная при первом запуске fixture проблема времени жизни Node:
+ожидание сигнала само по себе не удерживало процесс. Повторный запуск и cleanup прошли успешно.
+Браузерные screenshots сохранены локально в `.local/` (исключено из Git).
+
 ## 6. Ограничения
 
-1. Stage 2.1 ожидает приёмки владельцем; Stage 2 целиком не завершён. Страница входа, frontend auth,
-   управление пользователями/паролями и защищённая навигация не реализованы. Frontend-код сохранён,
-   включая прежние подписи Foundation на заглушках.
+1. Stage 2.2 ожидает приёмки владельцем; Stage 2 целиком не завершён. Управление пользователями,
+   редактирование профиля/смена пароля относятся к будущей отдельно разрешаемой итерации.
+   Вход через рабочую учётную запись владельца — **Not Verified**: она не запрашивалась и не изменялась.
+   Production HTTPS/cookies — **Not Verified в Stage 2.2**; проверен localhost Development через Caddy.
 2. Production HTTPS/Caddy, точные KnownProxies, сертификаты рабочих станций, firewall, backup/restore
    и реальное внедрение требуют отдельного согласованного этапа. Это не production-развёртывание.
 3. Windows ACL каталога ключей настраиваются оператором; проверена Unix-платформа/macOS+Linux Docker.
@@ -121,7 +176,7 @@ EphemeralKeySet), обязательная тестовая конфигурац
 5. Rate limiter хранится в памяти одного процесса и сбрасывается при рестарте. Account lockout сохраняется.
 6. Logout удаляет cookie текущего браузера; отдельного отзыва украденных сессий/управления сессиями нет.
 7. Readiness проверяет соединение с PostgreSQL, а не актуальность схемы.
-8. Прежнее предупреждение Vite о chunk ~816 kB (265 kB gzip) и npm/macOS fsevents остаются.
+8. Предупреждение Vite о chunk ~881 kB (285 kB gzip) и npm/macOS fsevents остаются. Сборку не блокируют.
 9. Alpine/Npgsql при CLI-подключении сообщает об отсутствии libgssapi_krb5.so.2; password authentication
    и обе команды миграции завершаются успешно. Kerberos/GSSAPI в текущей конфигурации не используется.
    На первом применении EF также залогировал отсутствие ещё не созданной __EFMigrationsHistory,
@@ -129,9 +184,25 @@ EphemeralKeySet), обязательная тестовая конфигурац
 
 ## 7. Git и следующие действия
 
-Исходное состояние Git было чистым, Foundation — commit e44c761. Коммиты и push в этой итерации
-не выполнялись. Обновлены PROJECT_STATE, NEXT_STEPS, README, ROADMAP и текущий статус ARCHITECTURE.
+Новые файлы frontend:
 
-Владелец проверяет результат и создаёт первоначальный Admin со своим паролем по README.
-Предлагаемый коммит: feat: add secure backend authentication with Identity.
-Stage 2.2 и следующие бизнес-этапы не разрешены. После отчёта работа останавливается.
+- `src/features/auth/types.ts`, `safeReturnPath.ts`, `safeReturnPath.test.ts`.
+- `src/features/auth/api/auth.ts`, `errors.ts`, `auth.test.ts`.
+- `src/features/auth/hooks/useCurrentUser.ts`, `useAuthMutations.ts`.
+- `src/features/auth/components/LoginPage.tsx`, `AuthRoutes.tsx`, `UserMenu.tsx`, `Authentication.test.tsx`.
+- `src/test/setup.ts`, `src/test/authServer.ts`, `vitest.config.ts`.
+
+Изменённые файлы frontend: `package.json`, `package-lock.json`, `tsconfig.json`, `src/styles.css`,
+`src/app/router/AppRouter.tsx`, `src/app/layouts/AppLayout.tsx`, `src/pages/PlaceholderPage.tsx`.
+Добавлен `scripts/auth-browser-environment.mjs`, изменён `scripts/smoke.mjs`.
+Документация: PROJECT_STATE.md, NEXT_STEPS.md, README.md, ROADMAP.md, CHATGPT_HANDOFF.md.
+
+Исходный HEAD Stage 2.2 — `6d6275c feat: add secure backend authentication with Identity`.
+До изменений единственным untracked-файлом был CHATGPT_HANDOFF.md; он прочитан и обновлён по заданию
+с сохранением истории. Коммиты и push не выполнялись. Обновлены PROJECT_STATE, NEXT_STEPS,
+README, ROADMAP и CHATGPT_HANDOFF. Backend, AGENTS, REQUIREMENTS и ARCHITECTURE сохранены.
+
+Владелец проверяет вход/выход по README и принимает либо возвращает Stage 2.2 на доработку.
+При отсутствии рабочей учётной записи он создаёт первоначальный Admin со своим паролем через CLI.
+Предлагаемый коммит: `feat: add React cookie authentication and protected routes`.
+Stage 2.3 и бизнес-этапы не разрешены. После отчёта работа останавливается.
