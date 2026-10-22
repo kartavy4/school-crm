@@ -1,11 +1,11 @@
 # SchoolCRM — ChatGPT Handoff
 
-**Последнее обновление:** 21.10.2026
+**Последнее обновление:** 22.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 2.3.1 — Backend User Management (Code Review, commit и push подтверждены владельцем)
-**Текущий этап:** Stage 2.3.2 — React User Management: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 2.3.2 и приёмка владельцем
+**Последний принятый этап:** Stage 2.3.2 — React User Management (независимый review и ручная приёмка подтверждены владельцем в задании 3.1)
+**Текущий этап:** Stage 3.1 — Classrooms Management: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 3.1 и приёмка владельцем
 
 ---
 
@@ -378,7 +378,7 @@ AGENTS/REQUIREMENTS/ARCHITECTURE не менялись; в ARCHITECTURE оста
 
 Эти работы относятся к соответствующим будущим этапам.
 
-## 9. Текущее состояние
+## 9. Состояние перед Stage 2.3.2 (историческое)
 
 Последняя принятая итерация — **Stage 2.3.1 — Backend User Management**.
 В задании 2.3.2 владелец подтвердил независимый Code Review без блокирующих замечаний,
@@ -591,7 +591,11 @@ IsActive отделён от LockoutEnd, reset/enable не снимают вре
 Предлагаемый коммит: `feat: add secure backend user management and required password change`.
 Это историческое следующее действие после 2.3.1; актуальный результат 2.3.2 — ниже.
 
-## 16. Stage 2.3.2 — React User Management
+## 16. Stage 2.3.2 — React User Management (исторический отчёт)
+
+Последующий независимый review и окончательная ручная приёмка подтверждены владельцем
+в задании 3.1. Commit `ff9cf9c` обнаружен в чистом репозитории перед началом 3.1;
+ниже сохранены первоначальные результаты и статус на дату отчёта.
 
 **Статус:** Implemented / Pending Independent Code Review — 21.10.2026.
 Независимый Code Review и окончательная приёмка ещё ожидаются. Владелец подтвердил ручную
@@ -647,3 +651,104 @@ Git: ветка main, исходный HEAD f707ee0. По отдельному �
 Это разрешение не означает завершения независимого Code Review.
 Следующий шаг владельца: независимый Code Review, остальные ручные проверки README и приёмка.
 Stage 3.1 «Кабинеты» следует по ROADMAP, но не разрешён и не начат автоматически.
+
+
+## 17. Stage 3.1 — Classrooms Management, 22.10.2026
+
+**Implemented / Pending Independent Code Review.** Не объявлен принятым. В новом задании владелец
+подтвердил независимый review без блокирующих замечаний и ручную приёмку Stage 2.3.2.
+Перед началом 3.1: ветка `main`, HEAD `ff9cf9c2717fe6022e9f9b4c910d490189b9e7c3`, чистое дерево,
+принятый Users UI находился в HEAD; локальная ссылка origin/main совпадала. Прежние документы
+отставали от подтверждений; текущие статусы обновлены, исторические отчёты сохранены.
+Новых commit/push не было. AGENTS/REQUIREMENTS/ARCHITECTURE и зависимости не изменены.
+
+Реализован только вспомогательный реестр кабинетов. Domain Classroom: Guid, Number string,
+nullable Name/Floor/Description, CreatedAt/UpdatedAt UTC DateTime; инварианты в Domain, Application
+делегирует валидацию. Пределы 32/200/2000, Trim, пустые необязательные строки → null, этаж — любой
+nullable int. Нет BaseEntity, нового DbContext, репозиториев, CQRS, audit framework или связей
+с будущими Equipment/Tickets. No-op PUT не меняет UpdatedAt.
+
+Миграция `20261022080154_Classrooms` аддитивно создаёт Classrooms, check непустого Number,
+вычисляемую PostgreSQL колонку `NormalizedNumber=upper(btrim(Number))` и уникальный индекс
+`IX_Classrooms_NormalizedNumber`. Нормализацию регистра выполняет БД; поиск ILIKE использует ту же
+PostgreSQL locale, литеральные %/_/обратный слеш экранируются. Кириллица проверена в DB-тестах.
+101А/101а/краевые пробелы конфликтуют; 101 и 0101 различны. Конкурентные POST оставляют одну запись:
+201 + 409. Только unique violation конкретного индекса превращается в 409; другое нарушение — безопасный 500.
+
+Application содержит DTO, requests/query/page/result/interface; Infrastructure выполняет async EF
+запросы/DTO projection/AsNoTracking/стабильную сортировку Number→Id/пагинацию с CancellationToken.
+После сохранения читается persisted DTO, чтобы ответ отражал микросекундную точность дат PostgreSQL.
+API содержит ровно GET списка/GET по id/POST/PUT на /api/classrooms. Invalid UUID/поля → 400,
+нет записи → 404, номер занят → 409, успешный POST → 201/Location. DELETE отсутствует.
+
+Матрица: anonymous 401; Admin/Manager/Teacher читают; только Admin создаёт/редактирует.
+Teacher+Manager не получает Admin; Admin+Teacher сохраняет управление. Переиспользованы Admin policy
+и CsrfValidationFilter, без изменений модели auth/roles. Classrooms добавлен в существующий HTTPS/
+no-store middleware; mustChangePassword проверяется прежним глобальным ограничением. Trusted proxy
+политика не ослаблена. Cookie/session/auth services сохранены.
+
+React `/classrooms` заменяет заглушку, существующие Sidebar/Layout/ProtectedRoute сохранены.
+Feature содержит API/hooks, таблицу, Ant Form Modal и Drawer, русский UX, debounce 350 мс,
+server pagination, loading/empty/no-results/error/retry. Edit читает GET по id. Query keys list/params
+и detail/id, AbortSignal, invalidation всего classrooms после успеха, gcTime=0, нет polling/optimistic
+updates/automatic mutation retry. Форма сохраняет ввод при ошибке, перед каждой mutation — свежий
+CSRF. Синхронный guard защищает от двойного submit. 401 очищает прежний приватный кеш/ведёт на login,
+обычный 403 сохраняет identity; password_change_required перепроверяет /me. Страница привязана к id
+текущего пользователя; unmount отменяет mutation и игнорирует поздний ответ.
+
+Проверки: locked restore/build (0 ошибок/предупреждений), **46 unit + 66 реальных PostgreSQL
+integration passed, 0 failed/skipped** через node scripts/test-backend.mjs. Хостовый прогон: 46 unit +
+12 integration passed, 38 DB cases skipped без подключения. Migration upgrade/repeat/snapshot,
+все прежние поля Users/Roles/UserRoles и вход существующего тестового Admin проверены.
+Frontend: npm ci/typecheck/build/audit, **114 tests passed, 0 failed/skipped**, 0 vulnerabilities.
+Compose config/build и disposable PostgreSQL/API/Caddy healthy, общий smoke и новый
+scripts/smoke-classrooms.mjs passed. Последний требует credential file именно browser fixture,
+создаёт только вымышленные данные, проверяет весь RBAC/password-change lifecycle через Caddy.
+Development OpenAPI содержит ровно четыре Classrooms-операции.
+
+Настоящий браузер: Admin+Teacher login/create 101 и 101А/duplicate 409/edit name+floor/search/detail/
+logout; Teacher/Manager/Teacher+Manager читают без кнопок изменения, reload сохраняет сессию;
+320×760 и 1280×800 без document overflow, форма проверена на 320 px. Прямые POST/PUT 403
+проверены HTTP; known fixture passwords не найдены в API logs. Тестовые контейнеры/сети/реквизиты
+удалены, вкладка закрыта, viewport восстановлен; рабочие контейнеры/БД/volumes не изменялись.
+
+Ограничения: независимый review/приёмка 3.1, миграция и обновление основного Development окружения,
+рабочая identity владельца и Production — Not Verified. HTTPS/сертификаты/прокси/firewall/backup
+остаются задачами развёртывания. Одновременное редактирование без версии записи использует последнее
+успешное сохранение; гарантирована конкурентная уникальность номера. Сетевой неопределённый результат
+требует обновления списка, abort не отменяет уже принятую сервером операцию. Предупреждения Vite
+(~1242 kB / 394 kB gzip) и fsevents не блокируют сборку.
+
+Следующее действие: review и checklist README, затем приёмка. Предлагаемый commit:
+`feat: add classroom management`, выполняется владельцем после review. Следующий Stage 3.2 Equipment
+не начат и требует отдельного разрешения. Полный список файлов/проверок — PROJECT_STATE.md §10.
+
+
+## 18. Основной localhost:8080 обновлён — 22.10.2026
+
+После отчёта Stage 3.1 владелец сообщил, что не видит изменений на localhost:8080. Основные
+контейнеры продолжали обслуживать Stage 2.3.2. По этому обращению выполнены rebuild, защищённый
+backup вне Git, явный `--migrate-database` и повтор, затем обновление только API/Caddy.
+PostgreSQL не пересоздавался; все поля/количества строк семи Identity-таблиц совпали с исходными
+агрегированными отпечатками. Data Protection keys и database volume сохранены; тестовые кабинеты
+или пользователи в основной БД не создавались.
+
+Все сервисы healthy; smoke на `http://localhost:8080` Passed, JS совпадает с текущим frontend/dist,
+OpenAPI содержит четыре Classrooms операции. Адрес реестра — `http://localhost:8080/classrooms`;
+при открытой прежней странице нужно обновление браузера. Backup и проверка архива описаны
+в PROJECT_STATE §11. CLI показал предупреждение об optional GSSAPI library, но обе миграции
+завершились кодом 0; парольное подключение и приложение работают.
+
+Это последующее обновление отменяет прежнее ограничение «основной Development Compose не
+обновлялся». Независимый review/приёмка 3.1, вход рабочей identity владельца и Production всё ещё
+Not Verified. Исходники и зависимости не менялись; commit/push не выполнялись, Stage 3.2 не начат.
+
+
+## Публикация Stage 3.1 — разрешение владельца
+
+22.10.2026 владелец подтвердил проверку создания пользователя, получил архив
+`~/Documents/schoolcrm-stage-3.1-review.zip` и отдельно поручил создать коммит
+`feat: add classroom management` и опубликовать его в `kartavy4/school-crm`, ветка `main`.
+Это прямое разрешение на commit/push текущего результата. Независимый Code Review и окончательная
+приёмка всего Stage 3.1 ещё ожидаются; разрешение публикации их не заменяет. Stage 3.2 не начат.
+Предыдущие строки об отсутствии commit/push относятся к моменту исходных отчётов.

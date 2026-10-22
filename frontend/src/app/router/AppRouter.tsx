@@ -6,6 +6,7 @@ import { NotFoundPage } from '../../pages/NotFoundPage';
 import { AdminRoute, LoginRoute, ProtectedRoute } from '../../features/auth/components/AuthRoutes';
 import { LoginPage } from '../../features/auth/components/LoginPage';
 import { UsersPage } from '../../features/users/components/UsersPage';
+import { ClassroomsPage } from '../../features/classrooms/components/ClassroomsPage';
 
 export function AppRouter() {
   return (
@@ -26,7 +27,7 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="tickets" element={<PlaceholderPage title="Заявки" description="Приём и обработка технических обращений сотрудников школы." />} />
           <Route path="equipment" element={<PlaceholderPage title="Оборудование" description="Учёт, поиск и история обслуживания школьного IT-оборудования." />} />
-          <Route path="classrooms" element={<PlaceholderPage title="Кабинеты" description="Кабинеты и расположение оборудования в школе." />} />
+          <Route path="classrooms" element={<ClassroomsPage />} />
           <Route path="tasks" element={<PlaceholderPage title="Поручения" description="Задания руководителя, приоритеты и сроки выполнения." />} />
           <Route element={<AdminRoute />}>
             <Route path="users" element={<UsersPage />} />

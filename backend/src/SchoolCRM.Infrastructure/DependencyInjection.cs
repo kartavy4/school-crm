@@ -5,6 +5,8 @@ using SchoolCRM.Infrastructure.Identity;
 using SchoolCRM.Infrastructure.Persistence;
 using SchoolCRM.Application.Users;
 using SchoolCRM.Infrastructure.Users;
+using SchoolCRM.Application.Classrooms;
+using SchoolCRM.Infrastructure.Classrooms;
 
 namespace SchoolCRM.Infrastructure;
 
@@ -31,6 +33,7 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IdentityInitializer>();
         services.AddScoped<IUserManagementService, UserManagementService>();
+        services.AddScoped<IClassroomService, ClassroomService>();
         return services;
     }
 }

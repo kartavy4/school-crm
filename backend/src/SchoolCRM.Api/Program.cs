@@ -1,6 +1,7 @@
 using SchoolCRM.Api;
 using SchoolCRM.Api.Authentication;
 using SchoolCRM.Api.Users;
+using SchoolCRM.Api.Classrooms;
 using SchoolCRM.Infrastructure;
 using SchoolCRM.Infrastructure.Persistence;
 using Serilog;
@@ -37,7 +38,8 @@ app.UseStatusCodePages(context => Results.Problem(statusCode: context.HttpContex
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/auth") || context.Request.Path.StartsWithSegments("/api/users"))
+    if (context.Request.Path.StartsWithSegments("/api/auth") || context.Request.Path.StartsWithSegments("/api/users") ||
+        context.Request.Path.StartsWithSegments("/api/classrooms"))
     {
         context.Response.Headers.CacheControl = "no-store";
         if (!app.Environment.IsDevelopment() && !context.Request.IsHttps)
@@ -75,6 +77,7 @@ if (app.Environment.IsDevelopment())
 app.MapFoundationHealthChecks();
 app.MapAuthenticationEndpoints();
 app.MapUserEndpoints();
+app.MapClassroomEndpoints();
 app.Run();
 
 public partial class Program;

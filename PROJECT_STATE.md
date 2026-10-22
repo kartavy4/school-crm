@@ -1,11 +1,12 @@
 # SchoolCRM — Project State
 
-**Версия:** 1.5
+**Версия:** 1.6
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 2.3.2 — React User Management: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 3.1 — Classrooms Management: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 21.10.2026
+**Дата:** 22.10.2026
+**Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 ## 1. Область и история
 
@@ -192,7 +193,9 @@ scripts/smoke.mjs
 `feat: add secure backend user management and required password change`.
 Следующее действие — Code Review владельца по README; Stage 2.3.2 не начинать автоматически.
 
-## 8. Stage 2.3.2 — React User Management, 21.10.2026
+## 8. Stage 2.3.2 — React User Management, 21.10.2026 (исторический отчёт)
+
+Последующее принятие Stage 2.3.2 подтверждено владельцем в задании 3.1. Статусы ожидания ниже относятся к моменту исходного отчёта; актуальный результат — §10.
 
 **Implemented / Pending Independent Code Review.** Окончательная приёмка владельцем не выполнена.
 Прежние статусы 2.3.1/2.3.2 в документации отставали от подтверждения владельца и актуализированы.
@@ -291,3 +294,179 @@ frontend/Caddy. API и PostgreSQL не пересоздавались, поль�
 README поясняет разницу портов и команду обновления только frontend.
 Владелец подтвердил успешную ручную проверку создания пользователя. После подготовки архива
 он отдельно разрешил commit и публикацию в GitHub; это не подтверждение независимого Code Review.
+
+
+## 10. Stage 3.1 — Classrooms Management, 22.10.2026
+
+**Implemented / Pending Independent Code Review.** Реализована только область кабинетов;
+приёмка владельцем ещё не выполнена. Stage 2.3.2 принят после независимого review и ручной
+проверки согласно новому заданию владельца. Начальное дерево чистое, `main`, HEAD
+`ff9cf9c2717fe6022e9f9b4c910d490189b9e7c3` (принятый Users UI), совпадал с локальной `origin/main`.
+Предыдущую итерацию фиксировать не требовалось. Документы отставали от подтверждений владельца;
+статусы актуализированы, прежние отчёты сохранены как исторические.
+
+### Реализация
+
+- Domain Classroom: Id/Number/nullable Name/Floor/Description/CreatedAt/UpdatedAt. Number строковый,
+  с Trim и ведущими нулями; лимиты 32/200/2000. Optional blank → null, Floor nullable int, UTC DateTime.
+  Domain validation переиспользована Application. Невалидное обновление не меняет объект;
+  no-op не меняет дату. Framework/base entity/новые business modules не добавлены.
+- Один AppDbContext, отдельный mapping. Миграция `20261022080154_Classrooms` создаёт только
+  Classrooms, varchar limits, timestamp with time zone, check непустого номера, generated
+  `NormalizedNumber=upper(btrim(Number))`, unique index `IX_Classrooms_NormalizedNumber`.
+  Прежние миграции не редактировались, Identity модель не менялась.
+- Backend validation + DB uniqueness: регистр/краевые пробелы игнорируются, 101/0101 различны.
+  Нет зависимости от .NET uppercase: регистр нормализуется PostgreSQL, поиск ILIKE использует
+  PostgreSQL locale. Экранированы %, _ и обратный слеш. Cyrillic/race/direct SQL constraints проверены.
+  Только unique violation этого индекса даёт 409; другой unique violation остаётся безопасным 500.
+- Application DTO/requests/query/page/result/IClassroomService; Infrastructure async EF,
+  AsNoTracking, DTO projection, server pagination и стабильный Number→Id. После Save читается
+  persisted DTO с точностью timestamps PostgreSQL. Api — четыре тонких endpoints:
+  GET list/detail, POST 201/Location, PUT 200; validation 400, absent 404, duplicate 409; DELETE нет.
+- Чтение — authenticated; mutations — прежняя Admin policy + CsrfValidationFilter. Проверены
+  Teacher/Manager/Teacher+Manager 403, Admin+Teacher разрешён. Все Classrooms ответы no-store,
+  HTTPS в Production; прежний global mustChangePassword и trusted proxy enforcement сохранены.
+- React features/classrooms: API/hooks/types, таблица, Ant Form Modal, Drawer. Русский UX,
+  number/name search debounce 350 мс, server pagination, separate empty/no-results, retry/loading.
+  Актуальный GET для edit, plain text Description, формы не теряют ввод при ошибке, двойной submit
+  блокируется синхронно; automatic retry mutations/optimistic updates/polling отсутствуют.
+- Существующие Axios/cookie auth/csrfHeaders/current-user/private cache cleanup сохранены.
+  Query keys list/params и detail/id, отмена старых GET, invalidation после save, gcTime=0.
+  401 → очистка и login; обычный 403 сохраняет session; password_change_required → /me.
+  Страница key по identity, mutation abort при unmount и игнорирование поздних ответов.
+- Рабочие Compose/БД/пользователи/volumes не изменялись. Disposable PostgreSQL/key ring — tmpfs.
+  Не добавлены Equipment/Tickets/Tasks, фиктивные counts, удаление или архивация кабинетов.
+
+### Фактически выполненные проверки
+
+| Команда / проверка | Результат |
+|---|---|
+| `dotnet restore backend/SchoolCRM.slnx --locked-mode` | Passed |
+| `dotnet tool restore`, `dotnet ef migrations add Classrooms --project backend/src/SchoolCRM.Infrastructure` с фиктивным design-time подключением | Passed, без подключения к рабочей БД |
+| `dotnet build backend/SchoolCRM.slnx --no-restore` | Passed, 0 ошибок/предупреждений |
+| `dotnet test backend/SchoolCRM.slnx --no-build` | 46 unit + 12 integration passed, 38 DB cases skipped без подключения |
+| `node scripts/test-backend.mjs` | **46 unit + 66 PostgreSQL integration passed, 0 failed/skipped**, Release/Docker |
+| Migration upgrade со схемы 2.3.2, repeat, HasPendingModelChanges, все поля Users/Roles/UserRoles, прежний Admin login | Passed, отдельная PostgreSQL |
+| Number direct SQL uniqueness/check, concurrent POST, update conflict | Passed, одна запись и 201+409 |
+| `cd frontend && npm ci` | Passed, lockfile сохранён, прежний fsevents warning |
+| `npm run typecheck`, `npm test` | Passed, **114 frontend tests, 0 failed/skipped** (82 прежних + 32 новых) |
+| `npm run build`, `npm audit` | Passed, 0 vulnerabilities; JS 1242.33 kB / 394.41 kB gzip, прежний chunk warning |
+| `docker compose config --quiet`, `docker compose build` | Passed |
+| `node scripts/auth-browser-environment.mjs` | Disposable PostgreSQL/API/Caddy healthy, рабочая БД не используется |
+| `SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs` | Passed: health/auth/Users+Classrooms 401/CSRF/OpenAPI/404/405/assets/SPA |
+| `SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS=<fixture/credentials.json> node scripts/smoke-classrooms.mjs` | Passed: Admin lifecycle/409/CSRF, Teacher/Manager/Teacher+Manager read+POST/PUT403/required change/logout |
+| Development OpenAPI | Ровно четыре Classrooms-операции, DTO сверены с TypeScript |
+| Настоящий браузер через Caddy | Admin+Teacher login/create101+101А/duplicate409/edit name+floor/search/detail/logout; Teacher/Manager/Teacher+Manager read-only; reload сохраняет session |
+| Responsive | 320×760 и 1280×800: document scrollWidth=clientWidth, форма на 320 px без overflow |
+| Known fixture passwords в API logs | Не обнаружены; реальные пароли не использовались |
+| `git diff --check` | Passed |
+
+Первый PostgreSQL-прогон обнаружил различие точности даты между POST и GET (DateTime ticks против
+микросекунд PostgreSQL). Исправлено возвратом сохранённой DTO-проекции. Первые frontend-прогоны
+выявили ошибки тестовых обращений к многострочному тексту/Ant Drawer; исправлены. Design-time
+генерация сначала потребовала обязательную строку подключения; повторена с фиктивным адресом.
+Финальные прогоны успешны; первоначальные ошибки не выдаются за Passed.
+
+### Ограничения / Not Verified
+
+Независимый review и приёмка 3.1, применение миграции/обновление основного Development Compose,
+рабочая identity владельца, Production HTTPS/сертификаты/proxy/firewall/backup/restore и реальная
+школьная сеть — **Not Verified**. Автоматизированная проверка сохранения данных относится к
+изолированной PostgreSQL. Исходные рабочие БД/volumes не менялись. Тестовые ресурсы/реквизиты
+удалены после проверки; browser tab закрыт, viewport override снят.
+
+Одновременное редактирование не имеет версии записи: последнее успешное сохранение побеждает.
+Это ограничение явно сохранено без добавления concurrency framework; уникальность номера при
+конкурентных writes гарантирована. Неопределённый ответ mutation требует проверить список;
+abort не отменяет уже принятую сервером операцию. Формы edit не перезаписывают ввод фоновым GET.
+Нет оборудования/связанных заявок/счётчиков; эти части REQUIREMENTS относятся к будущим этапам.
+Прежний chunk/fsevents warning сохранён. Архитектура и зависимости не изменены.
+
+### Изменённые файлы и Git
+
+```text
+CHATGPT_HANDOFF.md
+NEXT_STEPS.md
+PROJECT_STATE.md
+README.md
+ROADMAP.md
+backend/src/SchoolCRM.Api/Classrooms/ClassroomEndpoints.cs
+backend/src/SchoolCRM.Api/Program.cs
+backend/src/SchoolCRM.Application/Classrooms/ClassroomContracts.cs
+backend/src/SchoolCRM.Domain/Classrooms/Classroom.cs
+backend/src/SchoolCRM.Infrastructure/Classrooms/ClassroomService.cs
+backend/src/SchoolCRM.Infrastructure/DependencyInjection.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/AppDbContext.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/ClassroomConfiguration.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261022080154_Classrooms.Designer.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261022080154_Classrooms.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+backend/tests/SchoolCRM.IntegrationTests/ClassroomEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/UserManagementEndpointTests.cs
+backend/tests/SchoolCRM.UnitTests/ClassroomTests.cs
+frontend/src/app/router/AppRouter.tsx
+frontend/src/features/classrooms/api/classrooms.test.ts
+frontend/src/features/classrooms/api/classrooms.ts
+frontend/src/features/classrooms/api/errors.ts
+frontend/src/features/classrooms/components/ClassroomDetailsDrawer.tsx
+frontend/src/features/classrooms/components/ClassroomFormDialog.tsx
+frontend/src/features/classrooms/components/Classrooms.test.tsx
+frontend/src/features/classrooms/components/ClassroomsPage.tsx
+frontend/src/features/classrooms/hooks/useClassrooms.ts
+frontend/src/features/classrooms/types.ts
+frontend/src/styles.css
+frontend/src/test/classroomsServer.ts
+scripts/smoke-classrooms.mjs
+scripts/smoke.mjs
+```
+
+Ветка `main`, HEAD остаётся `ff9cf9c`; изменения Stage 3.1 не закоммичены. Commit/push,
+reset/clean/rebase не выполнялись. AGENTS.md, REQUIREMENTS.md, ARCHITECTURE.md сохранены.
+Следующее действие — независимый Code Review и checklist README, затем приёмка владельцем.
+Предлагаемый commit после review: `feat: add classroom management`. Stage 3.2 Equipment не начат.
+
+
+## 11. Обновление основного localhost:8080 после Stage 3.1
+
+22.10.2026 по обращению владельца «изменений не вижу, localhost:8080» обновлено основное
+Development окружение. Причина: Stage 3.1 первоначально проверялся в disposable fixture,
+а основной Compose продолжал отдавать прежний backend/frontend Stage 2.3.2.
+
+- Выполнены `docker compose config --quiet` и `docker compose build`.
+- API кратковременно остановлен командой `docker compose stop schoolcrm-api` для согласованной
+  проверки сохранности данных. PostgreSQL не останавливался и не пересоздавался.
+- До миграции создана резервная копия `pg_dump -Fc` вне репозитория в
+  `~/.local/share/schoolcrm/backups/20261022-135021-before-classrooms-d7ecd175/schoolcrm.dump`.
+  Каталог 0700, файл 0600; архив проверен через `pg_restore --list` без вывода содержимого.
+- Сохранены агрегированные отпечатки всех полей и количества строк семи Identity-таблиц;
+  содержимое пользователей, паролей и связей не выводилось в инструменты/отчёт.
+- `docker compose run --rm --no-deps schoolcrm-api --migrate-database` выполнен дважды:
+  первый запуск применил только `20261022080154_Classrooms`, повтор подтвердил отсутствие
+  ожидающих миграций. Обе команды завершились с кодом 0.
+- Сравнение после миграции подтвердило полную неизменность всех семи Identity-таблиц, включая
+  Users, Roles, UserRoles, хеши паролей и stamps. Вымышленные кабинеты/пользователи в рабочей
+  Development-БД не создавались. Database volume и Data Protection key ring сохранены.
+- `docker compose up -d --no-deps --wait schoolcrm-api schoolcrm-web`: обновлены только API/Caddy,
+  все три сервиса healthy. `SCHOOLCRM_URL=http://localhost:8080 node scripts/smoke.mjs` — Passed.
+- Побайтовое сравнение JS, отдаваемого Caddy, с `frontend/dist` подтвердило текущую сборку
+  Classrooms UI. OpenAPI содержит четыре Classrooms операции; anonymous Classrooms GET даёт 401.
+- CLI Npgsql напечатал предупреждение об отсутствующей `libgssapi_krb5.so.2`; оно не помешало
+  парольному подключению, миграции, повторной миграции или health/smoke. Образ не менялся ради
+  необязательной Kerberos-библиотеки.
+
+Актуальный адрес: `http://localhost:8080/classrooms` (также `127.0.0.1:8080/classrooms`).
+Пользователю достаточно обновить страницу; при необходимости выполнить жёсткое обновление.
+Вход рабочей identity владельца, review/приёмка 3.1 и Production остаются Not Verified.
+Статусы §10 «основной Compose/БД не изменялись» описывают первоначальную итерацию до этого
+отдельного обращения; обновление основного Development окружения теперь проверено.
+Изменения исходного кода/зависимостей, commit/push и Stage 3.2 не выполнялись.
+
+
+## Публикация Stage 3.1 — разрешение владельца
+
+22.10.2026 владелец подтвердил проверку создания пользователя, получил архив
+`~/Documents/schoolcrm-stage-3.1-review.zip` и отдельно поручил создать коммит
+`feat: add classroom management` и опубликовать его в `kartavy4/school-crm`, ветка `main`.
+Это прямое разрешение на commit/push текущего результата. Независимый Code Review и окончательная
+приёмка всего Stage 3.1 ещё ожидаются; разрешение публикации их не заменяет. Stage 3.2 не начат.
+Предыдущие строки об отсутствии commit/push относятся к моменту исходных отчётов.

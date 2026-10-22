@@ -2,15 +2,20 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SchoolCRM.Infrastructure.Identity;
+using SchoolCRM.Domain.Classrooms;
+using SchoolCRM.Infrastructure.Persistence.Configurations;
 
 namespace SchoolCRM.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<Classroom> Classrooms => Set<Classroom>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.ApplyConfiguration(new ClassroomConfiguration());
 
         builder.Entity<ApplicationUser>(user =>
         {

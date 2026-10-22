@@ -152,6 +152,53 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolCRM.Domain.Classrooms.Classroom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int?>("Floor")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedNumber")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasComputedColumnSql("upper(btrim(\"Number\"))", true);
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Classrooms_NormalizedNumber");
+
+                    b.ToTable("Classrooms", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Classrooms_Number_NotBlank", "length(btrim(\"Number\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("SchoolCRM.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")

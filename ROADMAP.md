@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 2.3.2 — React User Management (Implemented / Pending Independent Code Review)
+**Текущий этап:** 3.1 — Classrooms Management (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -157,7 +157,7 @@ SchoolCRM решает три основные задачи:
 
 ## 5. Этап 2 — Authentication & Authorization
 
-**Статус:** In Progress — 2.1, 2.2 и 2.3.1 приняты; 2.3.2 реализован, ожидает независимого Code Review
+**Статус:** Completed / Accepted — приёмка 2.3.2 после независимого review и ручной проверки подтверждена владельцем в задании 3.1
 
 ### Цель
 
@@ -166,7 +166,7 @@ SchoolCRM решает три основные задачи:
 ### Задачи
 
 - [x] Подключить ASP.NET Core Identity.
-- [x] Реализовать создание пользователей администратором (2.3.1 принят, UI 2.3.2 ожидает Code Review).
+- [x] Реализовать создание пользователей администратором (2.3.1 и UI 2.3.2 приняты).
 - [x] Реализовать вход.
 - [x] Реализовать выход.
 - [x] Настроить cookie authentication.
@@ -211,15 +211,17 @@ logout с отменой запросов и очисткой кеша. Backend 
 
 ### Итерация 2.3.2 — Frontend User Management
 
-**Implemented / Pending Independent Code Review — 21.10.2026.** Добавлены Admin-only `/users`
+**Completed / Accepted.** Приёмка после независимого review и ручной проверки подтверждена
+владельцем в задании Stage 3.1. Реализация проверена 21.10.2026, commit `ff9cf9c`. Добавлены Admin-only `/users`
 и Sidebar, серверные список/поиск/фильтры/пагинация, карточка, создание, профиль, Teacher/Manager,
 disable/enable/reset с подтверждением. Временный пароль скрыт и существует только в открытом UI,
 не попадает в query/mutation cache. Переиспользованы auth, Axios и свежий CSRF; backend сохранён.
 Проверены 82 frontend tests, 23 unit + 54 PostgreSQL integration, builds/audit/Compose/HTTP smoke
 и браузерный lifecycle в disposable fixture, включая required change и запрет Teacher+Manager.
 Подробности — PROJECT_STATE.md §8. Владелец подтвердил проверку создания пользователя
-и отдельно разрешил commit/публикацию в GitHub. Независимый review и приёмка ещё ожидаются.
-Stage 2 целиком пока не принят; Stage 3.1 и остальные бизнес-модули не разрешены автоматически.
+и отдельно разрешил commit/публикацию в GitHub. Stage 2 принят согласно новому подтверждению владельца.
+Stage 3.1 отдельно разрешён заданием
+от 22.10.2026; следующие бизнес-модули не разрешены автоматически.
 
 ### Критерии завершения
 
@@ -236,7 +238,7 @@ Stage 2 целиком пока не принят; Stage 3.1 и остальны
 
 ## 6. Этап 3 — Equipment & Classrooms
 
-**Статус:** Not Started
+**Статус:** In Progress — только 3.1 реализован и ожидает review; Stage 3 целиком не принят
 
 ### Цель
 
@@ -244,13 +246,17 @@ Stage 2 целиком пока не принят; Stage 3.1 и остальны
 
 ### Итерация 3.1 — Кабинеты
 
-- [ ] Создать Classroom.
-- [ ] Создать EF Core mapping.
-- [ ] Создать миграцию.
-- [ ] Реализовать получение списка кабинетов.
-- [ ] Реализовать создание и редактирование.
-- [ ] Проверить уникальность номера кабинета.
-- [ ] Создать интерфейс списка кабинетов.
+**Implemented / Pending Independent Code Review — 22.10.2026.** 46 unit + 66 PostgreSQL integration,
+114 frontend tests passed; builds/Compose/health/HTTP/browser smoke verified в disposable fixture.
+Рабочая БД не изменялась; приёмка владельцем ожидается. Подробности — PROJECT_STATE.md §10.
+
+- [x] Создать Classroom.
+- [x] Создать EF Core mapping.
+- [x] Создать миграцию.
+- [x] Реализовать получение списка кабинетов.
+- [x] Реализовать создание и редактирование.
+- [x] Проверить уникальность номера кабинета.
+- [x] Создать интерфейс списка кабинетов.
 
 ### Итерация 3.2 — Оборудование
 
