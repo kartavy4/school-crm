@@ -60,3 +60,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
   .classrooms-filters, .classrooms-filters > .ant-space-item, .classrooms-filters .ant-input-affix-wrapper { width: 100%; }
   .users-filters, .users-filters > .ant-space-item, .users-filters .ant-input-affix-wrapper, .users-filters .ant-select { width: 100%; }
 }
+
+.equipment-page .ant-card, .equipment-page .ant-space-item { min-width: 0; }
+.equipment-page .ant-table-cell, .equipment-details { overflow-wrap: anywhere; }
+.equipment-details .ant-descriptions-item-content { white-space: pre-wrap; }
+.equipment-details .ant-btn { white-space: normal; height: auto; text-align: left; }
+.equipment-form-error, .equipment-refresh { margin-bottom: 16px; }
+.classroom-picker-pages { padding: 8px; }
+@media (max-width: 640px) { .equipment-heading { flex-direction: column; } }
+@media (max-width: 640px) {
+  .app-header .user-menu.ant-btn { max-width: calc(100% - 84px); min-width: 0; }
+}

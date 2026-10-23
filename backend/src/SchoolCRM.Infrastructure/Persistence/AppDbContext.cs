@@ -10,12 +10,15 @@ namespace SchoolCRM.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<Domain.Equipment.Equipment> Equipment => Set<Domain.Equipment.Equipment>();
+
     public DbSet<Classroom> Classrooms => Set<Classroom>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.ApplyConfiguration(new ClassroomConfiguration());
+        builder.ApplyConfiguration(new EquipmentConfiguration());
 
         builder.Entity<ApplicationUser>(user =>
         {

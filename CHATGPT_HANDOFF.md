@@ -3,9 +3,9 @@
 **Последнее обновление:** 22.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 2.3.2 — React User Management (независимый review и ручная приёмка подтверждены владельцем в задании 3.1)
-**Текущий этап:** Stage 3.1 — Classrooms Management: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 3.1 и приёмка владельцем
+**Последний принятый этап:** Stage 3.1 — Classrooms Management (review и ручная приёмка подтверждены владельцем в задании 3.2)
+**Текущий этап:** Stage 3.2 — Equipment Management: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 3.2 и ручная приёмка владельцем
 
 ---
 
@@ -357,9 +357,9 @@ AGENTS/REQUIREMENTS/ARCHITECTURE не менялись; в ARCHITECTURE оста
 
 ### 8.2. CSRF для будущих API
 
-Серверная CSRF-защита реализована для login/logout, Users API и обязательной смены пароля.
+Серверная CSRF-защита реализована для login/logout, Users API, Classrooms API, Equipment API и обязательной смены пароля.
 
-При создании оборудования, заявок и поручений нужно обеспечить CSRF-защиту для всех соответствующих state-changing endpoints.
+Для будущих заявок и поручений нужно обеспечить CSRF-защиту всех state-changing endpoints.
 
 Необходимо добавить интеграционные тесты.
 
@@ -653,7 +653,7 @@ Git: ветка main, исходный HEAD f707ee0. По отдельному �
 Stage 3.1 «Кабинеты» следует по ROADMAP, но не разрешён и не начат автоматически.
 
 
-## 17. Stage 3.1 — Classrooms Management, 22.10.2026
+## 17. Stage 3.1 — Classrooms Management, 22.10.2026 (исторический отчёт)
 
 **Implemented / Pending Independent Code Review.** Не объявлен принятым. В новом задании владелец
 подтвердил независимый review без блокирующих замечаний и ручную приёмку Stage 2.3.2.
@@ -752,3 +752,84 @@ Not Verified. Исходники и зависимости не менялись
 Это прямое разрешение на commit/push текущего результата. Независимый Code Review и окончательная
 приёмка всего Stage 3.1 ещё ожидаются; разрешение публикации их не заменяет. Stage 3.2 не начат.
 Предыдущие строки об отсутствии commit/push относятся к моменту исходных отчётов.
+
+
+## 18. Приёмка Stage 3.1 и Git перед Stage 3.2
+
+В задании 3.2 владелец подтвердил независимый статический review без блокирующих замечаний,
+успешную ручную проверку и завершённые Git-операции Stage 3.1. Его статус — **Completed / Accepted**.
+Перед реализацией 3.2 проверены чистое дерево, main, HEAD
+`bc088af2f3d14d52f72a8702ed1bf9e6b174496b` (`feat: add classroom management`) и та же локальная
+ссылка origin/main. Незавершённых изменений предыдущей итерации не было; remote заново не опрашивался.
+Предыдущая история и статусы ожидания сохранены как отчёты на момент соответствующих итераций.
+
+## 19. Stage 3.2 — Equipment Management, 22.10.2026
+
+**Implemented / Pending Independent Code Review.** Окончательную приёмку выполняет владелец.
+Реализована только 3.2: Equipment, 8 типов, 4 статуса, согласованные поля, Create/Update с атомарной
+валидацией, UTC/no-op; Application DTO/query/page/result/service и один allowlist EquipmentRequest
+для POST/PUT. Domain enums, API case-sensitive names и строковое EF хранение с DB checks.
+Trim/optional blank→null; номера строковые; лимиты согласованы. IP optional IPv4/IPv6 через .NET,
+канонический ToString; четыре десятичных октета без ведущих нулей для IPv4, без портов/скобок/zone id.
+MAC optional, шесть пар ':'/'-', нормализация uppercase ':'. Сетевых обращений нет.
+
+Один AppDbContext; аддитивная `20261022095243_Equipment` создаёт Equipment, checks Name/Type/Status,
+индексы ClassroomId и CreatedAt+Id, nullable FK на Classrooms с RESTRICT. Нет Cascade/нового
+Classroom/уникальности IP или номеров. Существование кабинета проверяется в сервисе, конкретный
+FK закрывает гонку и даёт ClassroomId/400. DELETE предназначен для ошибочных записей; Retired
+сохраняет списанную технику. Входящий FK блокирует DELETE/409; произвольные ошибки → безопасный 500.
+Тестовая FK-таблица существует только в тестах, будущие бизнес-модули не добавлены.
+
+API: GET list/detail, POST 201 + Location, PUT 200, DELETE 204. Page 1–1000000, size 1–100, default 1/20;
+стабильный CreatedAt→Id, AsNoTracking/DTO/LEFT JOIN/async/CancellationToken, без N+1 и расширенного
+поиска. DTO содержит актуальные classroom number/name, persisted timestamps PostgreSQL.
+Чтение — сотрудники; изменения — прежняя Admin policy, включая несколько ролей.
+POST/PUT/DELETE используют CsrfValidationFilter; Equipment включён в no-store/Production HTTPS.
+MustChangePassword, cookies, SecurityStamp/IsActive, proxy trust, Data Protection/lockout сохранены.
+
+React features/equipment: список/пагинация, сгруппированная форма create/edit, Drawer всех полей,
+переход в прежний Classroom Drawer, подтверждение удаления с Retired warning. Classrooms lookup
+использует прежний API/hooks с search debounce 350 мс и страницами по 20, а не полный справочник.
+Ошибки сохраняют draft; plain text Notes; двойной submit блокируется. Query keys list/params и
+detail/id; create/update/delete invalidation, удаление detail после DELETE; AbortSignal, без retry
+mutations/polling. Auth cache очищается прежним механизмом, поздние ответы проверяют identity.
+Небольшая CSS-правка сжимает меню длинного имени в Header на 320 px.
+
+Фактические результаты: locked restore/build (0 warnings/errors), **88 unit + 82 PostgreSQL
+integration, 0 failed/skipped**, **163 frontend, 0 failed/skipped**, npm ci/typecheck/build/audit
+(0 vulnerabilities), Compose config/build/health. Upgrade с 3.1/repeat/snapshot/сохранность всех
+Identity/Classrooms, DB checks/RESTRICT/FK race, входящий FK при DELETE, authorization/CSRF/
+required change/disabled/revoked/logout, стабильные страницы проверены реально в PostgreSQL.
+HTTP через Caddy: smoke.mjs, smoke-equipment.mjs, регрессия smoke-classrooms.mjs прошли.
+Настоящий браузер: Admin+Teacher printer/model/IP/MAC/classroom/detail→Classroom/edit/Repair/
+Retired/cancel-delete/delete; Switch без IP/MAC/Classroom; Teacher/Manager/Teacher+Manager
+read-only; reload/logout, 320×760 и 1280×800. Первоначальные ошибки и окончательные прогоны
+разделены в PROJECT_STATE §12. Прежний migration-count test обновлён с 3 до 4; зависимости не менялись.
+
+Основной Development localhost:8080 также обновлён: backup вне Git
+`~/.local/share/schoolcrm/backups/20261022152018-before-equipment-OepfcL/schoolcrm.dump`
+(0700/0600, pg_restore --list), явно применена только Equipment migration, повтор идемпотентен;
+отпечатки всех семи Identity-таблиц и Classrooms до/после совпали. API/Caddy обновлены,
+БД/volumes/Data Protection и рабочие пользователи/кабинеты сохранены. Тестовые записи в основной
+БД не создавались. Три сервиса healthy, HTTP smoke/OpenAPI (5 операций)/JS+CSS SHA256 passed.
+Полный restore backup, рабочий login владельца и Production не проверялись.
+
+Ограничения: last-write-wins как Classrooms, нет version token; неопределённый ответ требует
+проверить результат перед повтором, abort не отменяет уже принятое действие. Chunk/fsevents warnings
+сохранены. Independent review/ручная приёмка 3.2 ожидаются. Поиск 3.3, обслуживание 3.4, Tickets/Tasks
+не начаты. Следующий план — **Stage 3.3 Equipment Search**, только по отдельному решению владельца.
+Git main/HEAD bc088af сохранён; Stage 3.2 uncommitted/untracked, commit/push не выполнялись.
+Предложение после review: `feat: add equipment management`. Файлы/полные команды — PROJECT_STATE §12.
+
+
+## Публикация Stage 3.2 — разрешение владельца
+
+23.10.2026 владелец после подготовки review-архива `~/Documents/schoolcrm-stage-3.2-review.zip`
+прямо поручил создать коммит `feat: add equipment management` и опубликовать текущий результат
+в `kartavy4/school-crm`, ветка `main`. Проверка создания пользователя ранее подтверждена владельцем.
+Разрешение на commit/push относится к Stage 3.2 и не разрешает автоматически Stage 3.3.
+Отдельное подтверждение результата независимого Code Review не получено; статус ожидания review
+сохранён. Предыдущие строки об отсутствии commit/push описывают состояние до этого поручения.
+Перед публикацией проверено совпадение всех 161 файлов проекта с review-архивом. Исходный код
+при подготовке публикации не менялся; добавлено только это документальное уточнение и указание
+разрешения в NEXT_STEPS.md.

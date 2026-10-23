@@ -1,58 +1,52 @@
 # SchoolCRM — Next Steps
 
-**Версия:** 1.5
-**Текущий этап:** Stage 3.1 — Classrooms Management: Implemented / Pending Independent Code Review
-**Stage 1 / 2.1 / 2.2 / 2.3.1 / 2.3.2:** Completed / Accepted
+**Версия:** 1.6
+**Текущий этап:** Stage 3.2 — Equipment Management: Implemented / Pending Independent Code Review
+**Stage 1 / 2.1 / 2.2 / 2.3.1 / 2.3.2 / 3.1:** Completed / Accepted
 **Дата:** 22.10.2026
 
 ## Выполненная область
 
-Реестр `/classrooms`: чтение для авторизованных сотрудников, создание/редактирование только Admin,
-карточка, поиск по номеру/названию, серверная пагинация. Classroom, один AppDbContext,
-аддитивная миграция `20261022080154_Classrooms`, уникальный индекс PostgreSQL на вычисляемый
-`upper(btrim(Number))`. Номер — строка, ведущие нули сохраняются. Пределы 32/200/2000;
-этаж — nullable int, включая 0 и отрицательные. Нет удаления, архивации, Equipment или Tickets.
-Сохранены cookie auth, свежий CSRF, обязательная смена пароля, очистка приватных query.
-
-Stage 2.3.2 принят после независимого review и ручной проверки — подтверждено владельцем
-в задании 3.1. Перед началом: `main`, HEAD `ff9cf9c`, чистый status, HEAD совпадал с локальной
-ссылкой `origin/main`. После подготовки review-архива владелец отдельно разрешил commit
-`feat: add classroom management` и публикацию в `kartavy4/school-crm`, ветка `main`.
+Реестр `/equipment`: 8 типов, 4 статуса, все согласованные поля, optional IP/MAC/Classroom,
+серверная пагинация и стабильный CreatedAt→Id. Equipment/Create/Update и серверная валидация,
+один AppDbContext, аддитивная `20261022095243_Equipment`, строковые enums/checks и FK RESTRICT
+к существующим Classrooms. GET list/detail, POST/PUT/DELETE; чтение сотрудникам, изменения Admin.
+React: список, create/edit, карточка с переходом к прежнему Classroom Drawer, поиск/страницы
+кабинетов при выборе, подтверждение удаления и рекомендация Retired. Cookie/CSRF/auth cache сохранены.
+Stage 3.1 принят согласно заданию владельца; исходный чистый main/HEAD и локальный origin/main — bc088af.
 
 ## Следующее действие владельца
 
-1. Независимый Code Review Stage 3.1: инварианты/валидация, generated normalized number и индекс,
-   фильтр unique violation, миграция без изменений Identity, матрица прав, CSRF/HTTPS/no-store,
-   формы, cancellation/invalidation и auth regression.
-2. Повторить checklist «Кабинеты — Stage 3.1» из README в disposable fixture с вымышленными
-   данными. Проверить русский UX и длинные поля в используемом браузере.
-3. Принять результат либо вернуть замечания. Владелец отдельно разрешил коммит
-   `feat: add classroom management` и публикацию текущей итерации в GitHub до завершения review.
-   Проверка создания пользователя подтверждена владельцем; review/приёмка всего этапа ещё ожидаются.
-4. Основной Development Compose обновлён по последующему обращению владельца; новая миграция
-   применена явно и повторно проверена. Все Identity-данные сохранены, backup находится вне Git
-   (PROJECT_STATE §11). Открыть `http://localhost:8080/classrooms`, обновить страницу.
-   Тестовый `18080` после cleanup закрыт.
-5. Следующий этап по ROADMAP — **Stage 3.2 Equipment**. Он не начат; требуется отдельное разрешение.
+1. Независимый Code Review Stage 3.2: инварианты/валидация и строковые контракты; nullable FK и
+   гонка Classroom; migration/snapshot; отсутствие каскадов; DELETE semantics/409; RBAC/CSRF/
+   HTTPS/no-store; формы/lookup/invalidation/cancellation/identity и auth regression.
+2. Открыть [основной реестр](http://localhost:8080/equipment), обновить страницу. Основной Compose
+   уже обновлён; миграция применена явно с backup и проверкой сохранности Identity/Classrooms
+   (PROJECT_STATE §12). Учётные записи/кабинеты владельца сохранены.
+3. Для пробных записей использовать disposable fixture из README. Пройти checklist оборудования:
+   принтер с моделью/IP/кабинетом; detail; edit; Repair/Retired; отмена/удаление ошибочной записи;
+   устройство без IP/MAC/Classroom; Teacher/Manager только читают; logout/reload; 320×760 и 1280×800.
+4. Повторить основные сценарии Users/Classrooms/required password change. Не изменять рабочие
+   пароли и роли ради проверки. Принять результат либо вернуть конкретные замечания.
+5. 23.10.2026 владелец прямо разрешил commit `feat: add equipment management` и публикацию
+   текущего Stage 3.2 в `kartavy4/school-crm`, ветка `main`. Это разрешение заменяет прежнее
+   ожидание отдельного решения о публикации; подтверждение независимого review остаётся отдельным.
+6. Следующий запланированный этап — **Stage 3.3 — Equipment Search**. Не начинать автоматически.
+   Stage 3.4 (история обслуживания) также не начат; Stage 3 целиком не завершён.
 
-## Проверки и Not Verified
+## Проверки и ограничения
 
-- 46 unit + 66 PostgreSQL integration passed, 0 failed/skipped (Docker harness).
-- Хостовый test: 46 unit + 12 integration passed, 38 DB cases skipped без подключения;
-  этот прогон не заменяет реальную DB-проверку.
-- 114 frontend tests passed, 0 failed/skipped; npm ci/typecheck/build/audit passed, 0 vulnerabilities.
-- Compose config/build, disposable health, HTTP smoke/OpenAPI/Caddy passed.
-- Браузер: Admin+Teacher create 101/101А/duplicate/edit/search/detail/logout; Teacher/Manager/
-  Teacher+Manager только чтение, восстановление сессии после reload; 320×760 и 1280×800 без
-  горизонтального переполнения страницы/формы. Прямой POST/PUT 403 проверен HTTP.
-- Migration upgrade/repeat/snapshot и неизменность всех полей прежних пользователей/ролей
-  проверены на изолированной PostgreSQL. Затем основная Development-БД получила только
-  Classrooms-миграцию с backup и подтверждением неизменности всех семи Identity-таблиц (§11).
-- **Not Verified:** независимый review и приёмка 3.1; вход рабочей учётной записью владельца; Production HTTPS/сертификаты/KnownProxies/
-  firewall/backup/restore и эксплуатация в школьной сети.
-- Одновременное редактирование без версии записи: последнее успешное сохранение побеждает.
-  Конкурентное занятие номера гарантированно возвращает 409. Optimistic concurrency не добавлялась.
-- Неопределённый ответ mutation требует обновить список перед повтором; abort не гарантирует
-  отмену уже принятого сервером действия. Automatic mutation retry отсутствует.
-- Прежний Vite chunk warning: JS ~1242 kB / 394 kB gzip; прежнее npm/macOS fsevents warning.
-  ARCHITECTURE сохраняет историческую статусную строку 2.1; архитектура не изменялась.
+- 88 unit + 82 настоящих PostgreSQL integration passed, 0 failed/skipped; 163 frontend passed.
+- Locked restore/build, npm ci/typecheck/build/audit (0 vulnerabilities), Compose config/build,
+  disposable и основной health/HTTP/OpenAPI/assets прошли. Все команды и сценарии — PROJECT_STATE §12.
+- Upgrade со схемы 3.1, repeat/snapshot/checks/FK/RESTRICT и сохранение Identity/Classrooms проверены
+  отдельно в тестах и при безопасной основной миграции. Backup (0700/0600) вне Git; проверен список
+  архива, full restore этого backup не выполнялся.
+- Настоящий браузер: Admin+Teacher CRUD/статусы/кабинет, Switch без адресов, Teacher/Manager/
+  Teacher+Manager read-only, reload/logout, оба размера экрана. Длинное имя на узком Header исправлено.
+- Независимый review, ручная приёмка владельца, вход рабочей identity, Production и школьная сеть
+  остаются Not Verified. Production HTTP rejection проверен интеграционно.
+- Last-write-wins без версии записи. При потере ответа проверить результат перед повтором;
+  abort не гарантирует отмену действия на сервере, automatic retry mutations отсутствует.
+- Прежние Vite chunk (~1264 kB / 399 kB gzip) и npm/macOS fsevents warnings не блокируют сборку.
+- Нет Equipment Search/filter/sort UI, обслуживания, Tickets/Tasks, сетевого сканирования.

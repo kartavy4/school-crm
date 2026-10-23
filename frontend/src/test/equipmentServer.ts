@@ -1,0 +1,47 @@
+import { AxiosHeaders, type AxiosRequestConfig, type AxiosResponse } from 'axios';
+import { vi } from 'vitest';
+import { apiClient } from '../api/client';
+import { httpError } from './authServer';
+import { mockClassroomsServer } from './classroomsServer';
+import type { EquipmentResponse } from '../features/equipment/types';
+export const testEquipment: EquipmentResponse = { id: 'fictional-equipment', name: 'Принтер 207', manufacturer: 'Kyocera', model: 'P3150dn',
+  type: 'Printer', serialNumber: '00123', inventoryNumber: 'ИНВ-01', ipAddress: '192.168.10.103', macAddress: '00:11:22:AA:BB:CC',
+  classroomId: 'fictional-classroom', classroomNumber: '101А', classroomName: 'Информатика', locationDescription: 'У окна',
+  status: 'Active', notes: '<b>Обычный текст</b>\nВторая строка', createdAt: '2026-10-22T08:00:00Z', updatedAt: null };
+export function mockEquipmentServer() {
+  const classrooms = mockClassroomsServer();
+  const equipment = { items: structuredClone([testEquipment]), error: null as unknown,
+    beforeRequest: null as ((config: AxiosRequestConfig) => Promise<void>) | null };
+  const transport = vi.fn(async (config: AxiosRequestConfig): Promise<AxiosResponse> => {
+    if (!config.url?.startsWith('/equipment')) return classrooms.transport(config);
+    await equipment.beforeRequest?.(config);
+    if (equipment.error) throw equipment.error;
+    if (!classrooms.server.user) throw httpError(401);
+    const id = config.url.split('/')[2]; const record = equipment.items.find(item => item.id === id);
+    let data: unknown; let status = 200;
+    if (config.method === 'get' && !id) {
+      const { page, pageSize } = config.params;
+      data = { items: structuredClone(equipment.items.slice((page - 1) * pageSize, page * pageSize)), totalCount: equipment.items.length, page, pageSize };
+    } else if (config.method === 'get') {
+      if (!record) throw httpError(404);
+      data = structuredClone(record);
+    } else {
+      if (!classrooms.server.user.roles.includes('Admin')) throw httpError(403);
+      if (config.method === 'delete') {
+        if (!record) throw httpError(404);
+        equipment.items = equipment.items.filter(item => item.id !== id); status = 204;
+      } else {
+        const body = JSON.parse(config.data);
+        if (config.method === 'post') {
+          const created = { ...testEquipment, ...body, id: 'created-equipment' }; equipment.items.push(created); data = created; status = 201;
+        } else {
+          if (!record) throw httpError(404);
+          Object.assign(record, body); data = structuredClone(record);
+        }
+      }
+    }
+    return { data, status, statusText: 'OK', headers: new AxiosHeaders(), config } as AxiosResponse;
+  });
+  apiClient.defaults.adapter = transport;
+  return { ...classrooms, equipment, transport };
+}

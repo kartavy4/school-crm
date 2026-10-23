@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 3.1 — Classrooms Management (Implemented / Pending Independent Code Review)
+**Текущий этап:** 3.2 — Equipment Management (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -238,7 +238,7 @@ Stage 3.1 отдельно разрешён заданием
 
 ## 6. Этап 3 — Equipment & Classrooms
 
-**Статус:** In Progress — только 3.1 реализован и ожидает review; Stage 3 целиком не принят
+**Статус:** In Progress — 3.1 Completed / Accepted; 3.2 Implemented / Pending Independent Code Review; Stage 3 целиком не завершён
 
 ### Цель
 
@@ -246,9 +246,10 @@ Stage 3.1 отдельно разрешён заданием
 
 ### Итерация 3.1 — Кабинеты
 
-**Implemented / Pending Independent Code Review — 22.10.2026.** 46 unit + 66 PostgreSQL integration,
-114 frontend tests passed; builds/Compose/health/HTTP/browser smoke verified в disposable fixture.
-Рабочая БД не изменялась; приёмка владельцем ожидается. Подробности — PROJECT_STATE.md §10.
+**Completed / Accepted.** В задании 3.2 владелец подтвердил независимый review без блокирующих
+замечаний, ручную проверку и завершение Git-операций. Принятый commit `bc088af`.
+Исходные проверки 3.1: 46 unit / 66 PostgreSQL integration / 114 frontend passed,
+builds/Compose/health/HTTP/browser smoke. Основное Development окружение обновлено с backup (§11 PROJECT_STATE).
 
 - [x] Создать Classroom.
 - [x] Создать EF Core mapping.
@@ -260,16 +261,21 @@ Stage 3.1 отдельно разрешён заданием
 
 ### Итерация 3.2 — Оборудование
 
-- [ ] Создать Equipment.
-- [ ] Создать типы оборудования.
-- [ ] Создать статусы оборудования.
-- [ ] Создать конфигурацию EF Core.
-- [ ] Создать миграцию.
-- [ ] Реализовать CRUD.
-- [ ] Связать оборудование с кабинетами.
-- [ ] Создать интерфейс списка.
-- [ ] Создать форму добавления.
-- [ ] Создать карточку устройства.
+**Implemented / Pending Independent Code Review — 22.10.2026.** 88 unit / 82 настоящих PostgreSQL
+integration / 163 frontend passed, без failed/skipped; restore/build/audit/Compose/health/HTTP/browser
+проверены. Основной Development обновлён с backup и сохранностью Identity/Classrooms.
+Review и ручная приёмка владельцем ожидаются; подробности — PROJECT_STATE §12.
+
+- [x] Создать Equipment.
+- [x] Создать типы оборудования.
+- [x] Создать статусы оборудования.
+- [x] Создать конфигурацию EF Core.
+- [x] Создать миграцию.
+- [x] Реализовать CRUD.
+- [x] Связать оборудование с кабинетами.
+- [x] Создать интерфейс списка.
+- [x] Создать форму добавления.
+- [x] Создать карточку устройства.
 
 ### Итерация 3.3 — Поиск
 

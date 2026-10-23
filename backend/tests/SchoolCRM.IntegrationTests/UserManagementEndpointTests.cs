@@ -354,7 +354,7 @@ public sealed class UserManagementEndpointTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         Assert.True(await users.IsInRoleAsync(after, AppRoles.Admin));
         Assert.True(await users.CheckPasswordAsync(after, admin.Password));
-        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(4, (await db.Database.GetAppliedMigrationsAsync()).Count());
     }
 
     private static string NewPassword() => "Test-only-" + Guid.NewGuid().ToString("N") + "!9aA";

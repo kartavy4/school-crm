@@ -7,7 +7,8 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 2.2:** Frontend Authentication принят владельцем (подтверждено в задании 2.3.1).
 **Stage 2.3.1:** Completed / Accepted; Code Review, commit и push подтверждены владельцем.
 **Stage 2.3.2:** Completed / Accepted — подтверждено владельцем после независимого review и ручной проверки.
-**Текущий этап:** Stage 3.1 — Classrooms Management: Implemented / Pending Independent Code Review.
+**Stage 3.1:** Completed / Accepted — подтверждено владельцем в задании 3.2.
+**Текущий этап:** Stage 3.2 — Equipment Management: Implemented / Pending Independent Code Review.
 
 ## Реализовано
 
@@ -27,10 +28,12 @@ SchoolCRM — локальная система для IT-заявок, учёт
 - Admin-only `/users`: список, поиск/фильтры/пагинация, карточка, создание, профиль, роли,
   disable/enable/reset и безопасное одноразовое отображение временного пароля.
 - Реестр `/classrooms`: список/поиск/пагинация/карточка для сотрудников, создание/редактирование для Admin.
+- Реестр `/equipment`: все согласованные поля, 8 типов/4 статуса, nullable кабинет, список/пагинация/карточка; create/edit/delete только Admin.
 - Docker Compose: PostgreSQL, API, Caddy; наружу опубликован только localhost-порт Caddy.
 
-Заявки, оборудование, поручения и Dashboard со статистикой не реализованы.
-Кабинеты пока не содержат связей с оборудованием/заявками и фиктивных счётчиков.
+Заявки, поручения и Dashboard со статистикой не реализованы.
+Equipment ссылается на существующий Classroom; в карточке кабинета пока нет списка оборудования,
+связанных заявок или счётчиков.
 Ученики, оценки, посещаемость и управление учебным процессом не входят в SchoolCRM.
 
 ## Окружение и зависимости
@@ -75,7 +78,7 @@ Production; переключение сделано явно только в л�
 docker compose run --rm --no-deps schoolcrm-api --migrate-database
 ```
 
-Команда применяет миграции Identity и Classrooms в настроенной БД; она не создаёт администратора.
+Команда применяет миграции Identity, Classrooms и Equipment в настроенной БД; она не создаёт администратора.
 Миграция 20261021052133_UserManagement добавляет IsActive=true, MustChangePassword=false,
 CreatedAt и UpdatedAt, сохраняя пользователей, пароли и роли. CreatedAt прежних пользователей
 равен времени миграции: прежняя схема не хранила эту дату. Применяйте миграции до запуска нового API.
@@ -171,7 +174,7 @@ Admin в рабочей БД; существующая учётная запис
 Неверный JSON получает безопасный 400. Пароли, хеши, security stamps и внутренние исключения не
 включаются в API. Публичной регистрации нет. Users API доступен только Admin.
 
-React получает CSRF перед **каждым** login/logout/change-password/изменением Users или Classrooms и использует `headerName` из ответа сервера.
+React получает CSRF перед **каждым** login/logout/change-password/изменением Users, Classrooms или Equipment и использует `headerName` из ответа сервера.
 Токен живёт только в рамках операции и не кешируется; поэтому logout после login автоматически
 получает токен текущей identity. При CSRF 400 форма предлагает повторить действие с новым токеном,
 без автоматического повторения POST. Браузер сам передаёт same-origin HttpOnly cookies.
@@ -385,7 +388,7 @@ Smoke проверяет live/ready, auth без учётных данных, о
 
 Frontend-тесты используют Vitest 5 (совместим с Vite 8/Node 24), Testing Library и jsdom,
 только как dev dependencies. Компоненты работают с реальными Form/Router/Query и заменённым
-Axios transport. Проверяется 114 сценариев: 41 auth/password-change, 41 Users и 32 Classrooms
+Axios transport. Проверяется 163 сценария: 41 auth/password-change, 41 Users, 32 Classrooms и 49 Equipment
 (таблица/доступ/формы/ошибки/поиск/пагинация/cancellation/CSRF/invalidation/logout). Users покрывают
 права, список/поиск/фильтры/пагинацию, формы/конфликты, CSRF, оба кеша, подтверждения,
 отсутствие retry и поздний ответ после navigation/logout.
@@ -440,10 +443,10 @@ dotnet-ef для разработчика: dotnet tool restore; затем ми�
 Результаты проверок и ограничения фиксируются в PROJECT_STATE.md. Прежнее предупреждение Vite
 о JS chunk теперь примерно 1211 kB (386 kB gzip) и предупреждение npm/macOS о fsevents не мешают сборке.
 
-Stage 2.3.2 принят после независимого review и ручной проверки (подтверждение в задании 3.1),
-commit `ff9cf9c`. Stage 3.1 реализован и ожидает review/приёмки. Новые commit/push не выполнялись.
-Предлагаемое сообщение после review: `feat: add classroom management`.
-Production, реальные данные и Stage 3.2 Equipment не разрешены автоматически.
+Stage 3.1 принят после независимого review и ручной проверки (подтверждение в задании 3.2),
+commit `bc088af`. Stage 3.2 реализован и ожидает review/приёмки. Commit/push этой итерации не выполнялись.
+Предлагаемое сообщение после review: `feat: add equipment management`.
+Production, реальные данные и Stage 3.3 Equipment Search не разрешены автоматически.
 
 
 ## Кабинеты — Stage 3.1
@@ -477,7 +480,8 @@ DTO: `{id,number,name,floor,description,createdAt,updatedAt}`. Параметр�
 pageSize 1–100 (по умолчанию 1/20), search до 256 символов. Порядок Number→Id, поиск литерально
 обрабатывает %/_/обратный слеш. 400 — поля/UUID/CSRF, 401 — нет сессии, 403 — нет прав/required change,
 404 — кабинет отсутствует, 409 — номер занят. Все ответы no-store, в Production требуется HTTPS.
-Удаление/архивация и связанные Equipment/Tickets не реализованы.
+Удаление/архивация кабинетов и связанные Tickets не реализованы. Equipment теперь ссылается на
+кабинет через FK RESTRICT; список устройств внутри карточки кабинета не добавлен.
 
 Проверки backend/frontend запускаются командами раздела «Проверки» выше; дополнительно `cd frontend && npm audit`.
 Для HTTP/browser smoke используйте только disposable fixture:
@@ -535,3 +539,138 @@ docker compose up -d --wait
 migrate при штатном старте нет. Тесты проверили upgrade/repeat/snapshot и сохранение Identity
 на изолированной PostgreSQL; отдельно проверенная миграция основного Development окружения
 описана в PROJECT_STATE §11. Production-развёртывание не выполнялось.
+
+
+## Оборудование — Stage 3.2
+
+Основной Development уже обновлён: откройте [localhost:8080/equipment](http://localhost:8080/equipment)
+либо «Оборудование» в меню. При старой открытой вкладке обновите страницу.
+Admin (включая Admin+Teacher) управляет реестром; Teacher, Manager и Teacher+Manager читают
+список и карточки. До обязательной смены временного пароля доступ закрыт.
+
+1. «Добавить оборудование»: задайте название, тип и статус. Например, название «Принтер 207»,
+   тип «Принтер», производитель Kyocera, модель P3150dn, IP 192.168.10.103 и инвентарный номер.
+   Примеры предназначены для вымышленных данных в disposable fixture; адрес устройства не опрашивается.
+2. В «Кабинет» выберите существующий номер. Поле поддерживает серверный поиск по номеру/названию
+   после паузы 350 мс и страницы по 20 («Назад»/«Далее»). Справочник целиком не загружается.
+   Кабинет можно не задавать, изменить или очистить. Новые кабинеты создаются в прежнем разделе.
+3. IP и MAC необязательны для любого типа, включая принтеры и коммутаторы. Серийный и инвентарный
+   номера остаются строками; ведущие нули сохраняются. Производитель, модель, размещение и комментарий
+   также необязательны. «Сохранить» завершает операцию только после подтверждения сервера.
+4. «Сведения» показывает все поля и даты в часовом поясе браузера. Номер кабинета открывает
+   существующую карточку кабинета. Комментарий — обычный текст, HTML не исполняется.
+5. «Редактировать» загружает актуальный detail. Можно изменить IP, кабинет, тип и статус:
+   «Используется», «Неисправно / в ремонте», «В резерве», «Выведено из эксплуатации».
+   Статус не показывает сетевую доступность. «Отмена» не сохраняет изменения.
+6. Для списанной техники выбирайте «Выведено из эксплуатации» (Retired), чтобы сохранить запись.
+   «Удалить» предназначено для ошибочно добавленного устройства. Подтверждение предупреждает:
+   «Оборудование будет удалено из реестра. Для техники, выведенной из эксплуатации, рекомендуется
+   установить статус “Выведено из эксплуатации” вместо удаления». Отмена не отправляет DELETE.
+   Успех — 204 и обновлённый список; кабинет сохраняется. Связанные данные блокируют удаление/409.
+7. Пагинация — серверная, 10/20/50/100. Порядок фиксирован по CreatedAt и Id.
+   Поиск/фильтры/сортировка оборудования относятся к Stage 3.3 и пока не показываются.
+
+При ошибке форма сохраняет ввод. 400 подсвечивает известные поля, 403 объясняет отсутствие прав,
+404 сообщает отсутствие устройства. При 409 обновите сведения и проверьте состояние/связи.
+Одновременное редактирование использует последнее успешное сохранение (как Classrooms): версии
+записи нет, все конкурентные изменения автоматически не обнаруживаются. При потере ответа сети
+результат неизвестен; обновите список/карточку перед повтором. POST/PUT/DELETE автоматически
+не повторяются. Abort при уходе прекращает ожидание клиента, но не отменяет уже принятое действие.
+Logout отменяет незавершённые запросы и очищает приватный кеш, карточку и формы прежней identity.
+
+| Endpoint | Контракт / доступ |
+|---|---|
+| GET /api/equipment | Сотрудник; `{items,page,pageSize,totalCount}` |
+| GET /api/equipment/{id} | Сотрудник; полная карточка |
+| POST /api/equipment | Admin + свежий CSRF; 201 DTO + Location |
+| PUT /api/equipment/{id} | Admin + свежий CSRF; 200 актуальная DTO |
+| DELETE /api/equipment/{id} | Admin + свежий CSRF; 204 |
+
+POST/PUT принимают только `{name,manufacturer,model,type,serialNumber,inventoryNumber,ipAddress,
+macAddress,classroomId,locationDescription,status,notes}`. Detail добавляет `id,classroomNumber,
+classroomName,createdAt,updatedAt`; список содержит основные поля таблицы. Type — каноническая
+строка Printer/Switch/Computer/Scanner/Projector/Router/AccessPoint/Other; Status —
+Active/Repair/Reserve/Retired, регистр значим. Числа и неизвестные/отсутствующие значения отклоняются.
+
+Параметры: page 1–1000000, pageSize 1–100, по умолчанию 1/20. Все ответы no-store;
+в Production требуется HTTPS. Неверный UUID/поля/несуществующий Classroom → 400, анонимный → 401,
+недостаточно прав → 403, нет Equipment → 404, подтверждённый конфликт → 409.
+Backend повторно проверяет кабинет; PostgreSQL FK RESTRICT закрывает гонку между проверкой и save.
+Другие внутренние ошибки БД не маскируются под успешные операции и не раскрывают детали.
+
+Лимиты после Trim: Name/Model/LocationDescription 200, Manufacturer 120, Serial/Inventory 100,
+IP 45, MAC 17, Notes 2000. Optional blank → null; однострочные поля без controls, Notes допускает
+переводы строк и TAB, без остальных controls/NUL. IPAddress.TryParse проверяет IPv4/IPv6,
+ToString нормализует хранение; IPv4 требует четыре десятичных октета без ведущих нулей, сокращений/hex;
+порты/скобки/zone id не принимаются. MAC из шести пар с ':' либо '-' нормализуется uppercase ':',
+например `00:11:22:AA:BB:CC`. IP/серийные/инвентарные номера не уникальны.
+
+Миграция `20261022095243_Equipment` создаёт только Equipment, checks Name/Type/Status, индексы
+ClassroomId/(CreatedAt,Id), nullable FK RESTRICT. Старые Classrooms/Identity не пересоздаются.
+В основном Development она уже применена дважды с backup и подтверждением сохранности всех
+семи Identity-таблиц и Classrooms (PROJECT_STATE §12). Для другого существующего окружения
+просмотрите migration и используйте явный workflow:
+
+```bash
+docker compose config --quiet
+docker compose build
+# Перед миграцией: защищённый pg_dump -Fc вне Git, pg_restore --list,
+# проверка ожидающих migrations и отпечатки старых таблиц без вывода их данных.
+docker compose stop schoolcrm-api
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
+# Сравните прежние Identity/Classrooms и migrations до/после.
+docker compose up -d --no-deps --wait schoolcrm-api schoolcrm-web
+node scripts/smoke.mjs
+```
+
+Не удаляйте volumes, не сбрасывайте БД, не применяйте EnsureDeleted. PostgreSQL не нужно
+пересоздавать. Startup автоматически не применяет migrations. Readiness проверяет соединение,
+а не актуальность схемы. Backup основной итерации хранится вне Git с правами 0700/0600;
+полное восстановление этого backup отдельно не проверялось.
+
+Проверки запускаются прежними командами раздела «Проверки»: locked restore/build, unit tests,
+`node scripts/test-backend.mjs` для настоящей PostgreSQL, `npm ci`, typecheck/test/build/audit,
+Compose config/build. Новые tests проверяют Domain/поля/enum/IP/MAC/no-op, все пять endpoints,
+матрицу ролей/CSRF/session, миграцию/constraints/FK race/delete integrity, React формы/lookup/
+пагинацию/cache/cancellation/errors/delete. Финальные результаты: 88 unit, 82 PostgreSQL integration,
+163 frontend passed, без failed/skipped. Skipped DB cases без подключения не заменяют реальную проверку.
+
+Дополнительный HTTP smoke выполняйте **только в disposable fixture**, не на основном порту:
+
+```bash
+docker compose build
+node scripts/auth-browser-environment.mjs
+# Во втором терминале, с напечатанным абсолютным путём credentials.json:
+SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs
+SCHOOLCRM_URL=http://localhost:18080 \
+SCHOOLCRM_TEST_CREDENTIALS='<абсолютный-путь-fixture/credentials.json>' \
+node scripts/smoke-equipment.mjs
+```
+
+Скрипт проверяет CRUD/статусы/связь с кабинетом, validation/CSRF/no-store/OpenAPI, Teacher/Manager/
+Teacher+Manager POST/PUT/DELETE403, required change/logout. Он отказывается работать на 8080,
+создаёт только вымышленные записи и выдаёт путь к `equipment-browser-credentials.json` (0600)
+рядом с исходными реквизитами для браузерной проверки ролей. Реквизиты не печатаются в отчёте.
+Ctrl+C fixture удаляет только свои контейнеры/сети/tmpfs/реквизиты; рабочая БД не используется.
+
+Ручная приёмка владельцем в disposable fixture:
+
+1. Admin: `/equipment`, loading/empty/error/retry; пустое название/длинные строки/неверные IP/MAC.
+2. Создать Printer с производителем/моделью/IPv4/MAC/серийным/инвентарным номером и кабинетом.
+   Найти кабинет поиском, при достаточном числе записей пройти страницы. Проверить сохранение.
+3. Открыть карточку, все поля и даты; перейти к кабинету. Комментарий с `<b>` остаётся текстом.
+4. Отредактировать IP на IPv6, поменять кабинет, затем снять привязку; выбрать Repair и Retired.
+   Отменить ещё одну правку и проверить сохранённые сведения после reload.
+5. Создать Switch без IP/MAC/кабинета. Проверить, что обязательны только название/тип/статус.
+6. Открыть удаление, отменить; открыть снова и подтвердить ошибочную запись. Она исчезает,
+   кабинет остаётся. Для реального списания использовать Retired.
+7. Выйти и войти Teacher, Manager, Teacher+Manager: список/карточка доступны, кнопок изменения нет.
+   Прямые API POST/PUT/DELETE → 403; HTTP smoke это проверяет автоматически.
+8. Проверить logout/reload/смену identity, прежние Users/Classrooms и required password change.
+   Проверить 320×760 и 1280×800, длинное имя и две роли, формы и внутреннюю прокрутку таблицы.
+9. Завершить fixture. Передать исходники на независимый review и принять результат либо вернуть
+   замечания. Stage 3.3 Search/3.4 Maintenance автоматически не начинать.
+
+Production HTTPS/сертификаты/firewall/backup restore, рабочий login владельца и школьная сеть
+этой итерацией не проверялись. Stage 3.2 ожидает независимого Code Review и принятия владельцем.

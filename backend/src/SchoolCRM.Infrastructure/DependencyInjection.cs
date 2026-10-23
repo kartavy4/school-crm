@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IdentityInitializer>();
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IClassroomService, ClassroomService>();
+        services.AddScoped<Application.Equipment.IEquipmentService, Equipment.EquipmentService>();
         return services;
     }
 }

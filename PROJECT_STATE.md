@@ -1,12 +1,14 @@
 # SchoolCRM — Project State
 
-**Версия:** 1.6
+**Версия:** 1.7
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 3.1 — Classrooms Management: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 3.2 — Equipment Management: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
 **Дата:** 22.10.2026
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
+
+**Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
 
 ## 1. Область и история
 
@@ -296,7 +298,7 @@ README поясняет разницу портов и команду обнов
 он отдельно разрешил commit и публикацию в GitHub; это не подтверждение независимого Code Review.
 
 
-## 10. Stage 3.1 — Classrooms Management, 22.10.2026
+## 10. Stage 3.1 — Classrooms Management, 22.10.2026 (исторический отчёт)
 
 **Implemented / Pending Independent Code Review.** Реализована только область кабинетов;
 приёмка владельцем ещё не выполнена. Stage 2.3.2 принят после независимого review и ручной
@@ -470,3 +472,201 @@ Development окружение. Причина: Stage 3.1 первоначаль
 Это прямое разрешение на commit/push текущего результата. Независимый Code Review и окончательная
 приёмка всего Stage 3.1 ещё ожидаются; разрешение публикации их не заменяет. Stage 3.2 не начат.
 Предыдущие строки об отсутствии commit/push относятся к моменту исходных отчётов.
+
+
+## 12. Stage 3.2 — Equipment Management, 22.10.2026
+
+**Implemented / Pending Independent Code Review.** Технические проверки выполнены; независимый
+review и приёмка владельцем ещё ожидаются. Stage 3.1 принят владельцем согласно заданию 3.2:
+review без блокирующих замечаний, ручная проверка и Git-операции подтверждены. При старте:
+чистый `main`, HEAD `bc088af2f3d14d52f72a8702ed1bf9e6b174496b`, тот же локальный `origin/main`.
+Удалённый сервер заново не опрашивался. Статусные строки предыдущих отчётов — исторические.
+
+### Реализация и архитектура
+
+- Domain Equipment: Id, Name, Manufacturer, Model, Type, SerialNumber, InventoryNumber, IpAddress,
+  MacAddress, nullable ClassroomId, LocationDescription, Status, Notes, CreatedAt, UpdatedAt.
+  Закрытые setters, Create/Update, валидация до изменения, UTC, no-op сохраняет UpdatedAt.
+- 8 типов: Printer/Switch/Computer/Scanner/Projector/Router/AccessPoint/Other; 4 статуса:
+  Active/Repair/Reserve/Retired. Domain использует enums; явные Application DTO передают
+  канонические строки, включая регистр, и отклоняют числа/неизвестные/отсутствующие значения.
+  Один EquipmentRequest для POST/PUT — явный allowlist 12 редактируемых полей.
+- Trim; optional blank → null. Лимиты Name 200, Manufacturer 120, Model 200, Serial/Inventory 100,
+  IP 45, MAC 17, Location 200, Notes 2000. Однострочные поля отклоняют controls; Notes допускает
+  CR/LF/TAB, остальные controls/NUL запрещены. Номера остаются строками с ведущими нулями.
+- IP необязателен для любого типа, проверяется IPAddress.TryParse и нормализуется ToString.
+  IPv4 — четыре десятичных октета без ведущих нулей (нет неоднозначной octal-записи); IPv6 поддерживается; порты, скобки и zone id не принимаются.
+  MAC — шесть hex-пар с одинаковым разделителем ':' или '-', хранится uppercase с ':'.
+  IP/serial/inventory не уникальны. Сетевых запросов, ping/SNMP/сканирования нет.
+- Один AppDbContext; отдельный EquipmentConfiguration. Аддитивная миграция
+  `20261022095243_Equipment` создаёт только Equipment, varchar limits, UTC timestamptz,
+  checks Name/Type/Status, индексы ClassroomId и (CreatedAt, Id), FK на существующие Classrooms
+  с ON DELETE RESTRICT. Старые миграции не менялись. Snapshot соответствует модели.
+- Application DTO/list item/page/query/result/IEquipmentService; Infrastructure выполняет async EF,
+  AsNoTracking, DTO-проекции, LEFT JOIN кабинета без N+1, серверную пагинацию 1/20, page 1–1000000,
+  pageSize 1–100, фиксированную сортировку CreatedAt→Id. Detail возвращает текущий номер/название
+  кабинета. После save возвращаются persisted значения с точностью PostgreSQL.
+- GET list/detail, POST 201 + Location, PUT 200, DELETE 204 на /api/equipment. Invalid UUID/поля →
+  400, отсутствующая запись → 404. Кабинет проверяется заранее и FK повторно защищает гонку:
+  только конкретный classroom-FK при save переводится в поле ClassroomId/400. Конкурентное
+  исчезновение записи/блокировка DELETE связанными данными → 409; произвольные ошибки БД →
+  безопасный 500. SaveChanges атомарен. Дополнительных транзакционных абстракций нет.
+- DELETE физически удаляет ошибочную запись, не затрагивая кабинет. При будущих входящих FK
+  связанные данные блокируют удаление; это проверено тестовой FK-таблицей, бизнес-таблицы будущих
+  этапов не добавлены. Для обычного списания используется Retired, а не удаление.
+- React /equipment: таблица, серверные страницы, loading/empty/error/retry, карточка Drawer,
+  сгруппированная Ant Form для create/edit, отдельное подтверждение удаления с предупреждением
+  о Retired. Редактирование загружает свежий detail; ошибки сохраняют ввод. Карточка переиспользует
+  прежний ClassroomDetailsDrawer для просмотра кабинета. HTML в Notes показывается текстом.
+- Выбор кабинета переиспользует Classrooms API/hooks: search 350 мс, страницы по 20, Назад/Далее,
+  снятие привязки, актуальная подпись выбранного кабинета. Полный справочник не загружается.
+- Query keys equipment/list/params и equipment/detail/id; create инвалидирует список, update —
+  список/detail, delete удаляет detail и инвалидирует список. Синхронный guard двойного submit,
+  без mutation retry/polling/optimistic updates. AbortSignal для GET/mutations; logout отменяет
+  запросы и очищает прежний private cache; поздний успех проверяет текущую identity.
+- Небольшое сопутствующее исправление styles.css ограничивает ширину меню пользователя на узком
+  Header: длинное вымышленное имя и две роли ранее расширяли страницу до 333 px. После исправления
+  документ и viewport равны 320 px. Новых зависимостей/major upgrades нет.
+
+### Безопасность
+
+Чтение — авторизованные сотрудники, изменения — только прежняя Admin policy, включая Admin+Teacher.
+Teacher/Manager/Teacher+Manager получают 403 на POST/PUT/DELETE. Анонимные запросы → 401.
+Все mutations используют прежний CsrfValidationFilter и свежий identity-bound CSRF из React.
+Equipment включён в no-store и Production HTTPS middleware. Сохранены MustChangePassword,
+SecurityStamp/IsActive validation, cookies, KnownProxies, Data Protection, login/logout/lockout.
+Обычный 403 не завершает сессию; специальный password_change_required перепроверяет /me.
+
+### Фактически выполненные проверки
+
+| Команда / проверка | Результат |
+|---|---|
+| `dotnet restore backend/SchoolCRM.slnx --locked-mode` | Passed |
+| `dotnet tool restore`; `dotnet ef migrations add Equipment --project backend/src/SchoolCRM.Infrastructure` с фиктивным design-time подключением | Passed, рабочая БД не использовалась при генерации |
+| `dotnet build backend/SchoolCRM.slnx --no-restore` | Passed, 0 ошибок/предупреждений |
+| `dotnet test backend/tests/SchoolCRM.UnitTests --no-restore` | **88 passed, 0 failed/skipped** |
+| `node scripts/test-backend.mjs` | **88 unit + 82 integration passed, 0 failed/skipped**, Release/Docker, настоящая disposable PostgreSQL |
+| Upgrade с 3.1, повтор, HasPendingModelChanges, снимки всех семи Identity-таблиц и Classrooms | Passed на изолированной PostgreSQL |
+| DB checks enum/name, строковое хранение, FK/RESTRICT, FK-гонка после precheck, DELETE с входящим FK, безопасный 500 | Passed |
+| Все 5 endpoints: матрица ролей, malformed JSON/UUID, validation, mass assignment, пагинация с одинаковыми датами | Passed |
+| CSRF отсутствующий/неверный/чужой identity/анонимный на всех 3 mutations; required password change, disabled/revoked cookies/logout | Passed |
+| `cd frontend && npm ci` | Passed, lockfile сохранён; прежний fsevents warning |
+| `npm run typecheck`; `npm test` | Passed, **163 frontend tests, 0 failed/skipped**: 114 прежних + 49 новых |
+| `npm run build`; `npm audit` | Passed, 0 vulnerabilities; прежний chunk warning (~1264 kB / 399 kB gzip) |
+| `docker compose config --quiet`; `docker compose build` | Passed |
+| `node scripts/auth-browser-environment.mjs` | Отдельные tmpfs PostgreSQL/key ring, API/Caddy healthy |
+| `SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs` | Passed: health/auth/Users/Classrooms/Equipment401/CSRF/OpenAPI/SPA/assets |
+| `SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS=<fixture/credentials.json> node scripts/smoke-equipment.mjs` | Passed: CRUD/Repair/Retired/CSRF/validation/роли/required change/logout/OpenAPI |
+| Та же fixture + `node scripts/smoke-classrooms.mjs` | Passed, регрессия принятого API кабинетов |
+| Настоящий браузер через Caddy | Admin+Teacher login/create Printer/model/IPv4/MAC/Classroom/detail→Classroom/edit IP/Repair/Retired/cancel-delete/delete; Switch без IP/MAC/Classroom; logout; Teacher/Manager/Teacher+Manager read-only, Manager reload |
+| Responsive 320×760 / 1280×800 | Passed, список/форма/карточка; после исправления длинного имени scrollWidth=clientWidth |
+| Основной localhost:8080: backup, явная миграция дважды, неизменность 8 старых таблиц, health/HTTP/OpenAPI/сверка JS+CSS с dist | Passed, подробнее ниже |
+| Browser console / API logs | 0 console errors; известные вымышленные пароли fixture в API logs не найдены |
+| `git diff --check` | Passed |
+
+Первые сборки выявили ошибки имён namespace/import при добавлении модуля; исправлены до проверок.
+Первый DB-прогон: 87 unit passed, 81/82 integration passed; прежний test ждал ровно 3 migrations.
+Ожидание актуализировано до 4. Первый frontend-прогон: 47/48 новых tests passed; исправлен
+селектор меню пользователя в logout test. При одном повторном прогоне одновременно с backend-проверкой прежний Users pagination test
+превысил 5-секундный таймаут; повторный полный frontend-прогон после завершения backend прошёл
+без изменения теста или таймаута. Финальные полные прогоны успешны. Первоначальные
+ошибки не выдаются за Passed. Browser проверка дополнительно обнаружила и подтвердила исправление
+узкого Header для длинного имени. Зависимости и auth-архитектура не менялись.
+
+### Основное Development окружение
+
+Применён прежний безопасный workflow: API кратковременно остановлен, БД не останавливалась
+и не пересоздавалась. До миграции проверены ровно три принятые migrations. Создана резервная копия
+`~/.local/share/schoolcrm/backups/20261022152018-before-equipment-OepfcL/schoolcrm.dump`
+(каталог 0700, файл 0600), проверенная `pg_restore --list`. Содержимое пользователей и секреты
+не выводились. Backup остаётся вне репозитория; полный restore этого backup отдельно не выполнялся.
+
+`docker compose run --rm --no-deps schoolcrm-api --migrate-database` применил только
+`20261022095243_Equipment`; повтор не изменил схему. Сравнение count + отсортированных JSONB
+отпечатков до/после обоих запусков подтвердило полную неизменность всех семи Identity-таблиц
+и Classrooms, включая пароли, stamps, роли и связи. В рабочую Equipment не добавлялись тестовые
+записи, исходные пользователи/кабинеты не менялись. Volumes БД/Data Protection сохранены.
+`docker compose up -d --no-deps --wait schoolcrm-api schoolcrm-web` обновил API/Caddy.
+Все три сервиса healthy. Основной URL: http://localhost:8080/equipment. HTTP smoke passed,
+Caddy отдаёт текущие JS/CSS (проверены SHA256), OpenAPI содержит ровно 5 Equipment operations
+и EquipmentRequest только с 12 согласованными полями. Рабочая identity владельца не использовалась.
+
+Временные контейнеры/сети/tmpfs и реквизиты fixture удалены после проверки; browser tab закрыт,
+viewport override снят. Защищённый backup основной БД сохранён.
+
+### Ограничения / следующий шаг
+
+- Ожидаются независимый Code Review и ручная приёмка владельцем Stage 3.2.
+- Одновременное редактирование использует last-write-wins, как Classrooms; версии записи нет.
+  409 обрабатывается, но не является гарантированным обнаружением всех одновременных edits.
+- После потери ответа mutation результат неизвестен: проверить список/карточку перед повтором.
+  Abort не отменяет уже принятую сервером операцию; автоматических retries нет.
+- Production HTTPS/Caddy/сертификаты/KnownProxies/firewall, full backup restore и эксплуатация
+  в школьной сети не проверены этой итерацией. Production HTTP rejection проверен интеграционно.
+- Vite chunk/fsevents warnings сохранены. Расширенный поиск/фильтры/пользовательская сортировка
+  Stage 3.3, история обслуживания Stage 3.4, Tickets/Tasks/мониторинг не реализованы.
+- Следующее действие — независимый review, checklist README, решение владельца. Stage 3.3
+  Equipment Search не начинать автоматически.
+
+### Изменённые файлы и Git
+
+Ветка `main`, HEAD `bc088af2f3d14d52f72a8702ed1bf9e6b174496b` сохранён. Только изменения Stage 3.2;
+Git status: 14 modified + 26 untracked файлов; новые файлы не добавлялись в index. Commit/push/reset/clean/rebase не выполнялись.
+AGENTS.md и REQUIREMENTS.md не изменены; ARCHITECTURE уточнён минимально по реализованным решениям.
+Предлагаемый будущий commit: `feat: add equipment management`.
+
+```text
+ARCHITECTURE.md
+CHATGPT_HANDOFF.md
+NEXT_STEPS.md
+PROJECT_STATE.md
+README.md
+ROADMAP.md
+backend/src/SchoolCRM.Api/Equipment/EquipmentEndpoints.cs
+backend/src/SchoolCRM.Api/Program.cs
+backend/src/SchoolCRM.Application/Equipment/EquipmentContracts.cs
+backend/src/SchoolCRM.Domain/Equipment/Equipment.cs
+backend/src/SchoolCRM.Domain/Equipment/EquipmentStatus.cs
+backend/src/SchoolCRM.Domain/Equipment/EquipmentType.cs
+backend/src/SchoolCRM.Infrastructure/DependencyInjection.cs
+backend/src/SchoolCRM.Infrastructure/Equipment/EquipmentService.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/AppDbContext.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/EquipmentConfiguration.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261022095243_Equipment.Designer.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261022095243_Equipment.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+backend/tests/SchoolCRM.IntegrationTests/EquipmentEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/UserManagementEndpointTests.cs
+backend/tests/SchoolCRM.UnitTests/EquipmentTests.cs
+frontend/src/app/router/AppRouter.tsx
+frontend/src/features/equipment/api/equipment.test.ts
+frontend/src/features/equipment/api/equipment.ts
+frontend/src/features/equipment/api/errors.ts
+frontend/src/features/equipment/components/ClassroomPicker.tsx
+frontend/src/features/equipment/components/Equipment.test.tsx
+frontend/src/features/equipment/components/EquipmentDeleteDialog.tsx
+frontend/src/features/equipment/components/EquipmentDetailsDrawer.tsx
+frontend/src/features/equipment/components/EquipmentFormDialog.tsx
+frontend/src/features/equipment/components/EquipmentPage.tsx
+frontend/src/features/equipment/components/EquipmentStatusTag.tsx
+frontend/src/features/equipment/components/validation.ts
+frontend/src/features/equipment/hooks/useEquipment.ts
+frontend/src/features/equipment/types.ts
+frontend/src/styles.css
+frontend/src/test/equipmentServer.ts
+scripts/smoke-equipment.mjs
+scripts/smoke.mjs
+```
+
+
+## Публикация Stage 3.2 — разрешение владельца
+
+23.10.2026 владелец после подготовки review-архива `~/Documents/schoolcrm-stage-3.2-review.zip`
+прямо поручил создать коммит `feat: add equipment management` и опубликовать текущий результат
+в `kartavy4/school-crm`, ветка `main`. Проверка создания пользователя ранее подтверждена владельцем.
+Разрешение на commit/push относится к Stage 3.2 и не разрешает автоматически Stage 3.3.
+Отдельное подтверждение результата независимого Code Review не получено; статус ожидания review
+сохранён. Предыдущие строки об отсутствии commit/push описывают состояние до этого поручения.
+Перед публикацией проверено совпадение всех 161 файлов проекта с review-архивом. Исходный код
+при подготовке публикации не менялся; добавлено только это документальное уточнение и указание
+разрешения в NEXT_STEPS.md.
