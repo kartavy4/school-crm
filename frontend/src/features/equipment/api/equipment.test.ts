@@ -29,3 +29,11 @@ it.each([400, 401, 403, 404, 409, 500])('safely maps HTTP %i and camelCase field
 });
 it.each(['192.168.10.103', '::1', '2001:db8::1', '', null])('accepts optional IPv4/IPv6 %s', value => expect(validIp(value)).toBe(true));
 it.each(['invalid', '010.0.0.1', '999.1.1.1', '127.1', '[::1]', 'fe80::1%1', '1.2.3.4:80'])('rejects invalid IP %s', value => expect(validIp(value)).toBe(false));
+
+it('forwards every search/filter/sort parameter and the signal without obtaining CSRF for GET', async () => {
+  const mock = mockEquipmentServer(); const signal = new AbortController().signal;
+  const params = { page: 2, pageSize: 10, search: 'Киосера%_\\', type: 'Printer' as const, status: 'Active' as const,
+    classroomId: testEquipment.classroomId!, withoutClassroom: false, sortBy: 'classroomNumber' as const, sortDirection: 'desc' as const };
+  await listEquipment(params, signal);
+  expect(mock.transport.mock.lastCall![0]).toMatchObject({ params, signal }); expect(mock.server.csrfCalls).toBe(0);
+});

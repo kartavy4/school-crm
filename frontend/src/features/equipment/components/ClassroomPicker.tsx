@@ -4,8 +4,8 @@ import { useClassrooms } from '../../classrooms/hooks/useClassrooms';
 import { classroomsErrorMessage } from '../../classrooms/api/errors';
 
 // Reuse the existing paginated/searchable API; never fetch the whole classroom registry.
-export function ClassroomPicker({ id, value, onChange, initialLabel }: {
-  id?: string; value?: string | null; onChange?: (value: string | null) => void; initialLabel?: string;
+export function ClassroomPicker({ id, value, onChange, initialLabel, filterMode = false }: {
+  id?: string; value?: string | null; onChange?: (value: string | null) => void; initialLabel?: string; filterMode?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState({ value, label: initialLabel ?? 'Выбранный кабинет' });
@@ -17,13 +17,14 @@ export function ClassroomPicker({ id, value, onChange, initialLabel }: {
   }, [search, params.search]);
   const query = useClassrooms(params);
   const options = (query.data?.items ?? []).map(room => ({ value: room.id, label: `${room.number}${room.name ? ' — ' + room.name : ''}` }));
+  if (filterMode) options.unshift({ value: 'without-classroom', label: 'Без кабинета' });
   if (value && !options.some(option => option.value === value)) options.unshift({ value, label: selected.value === value ? selected.label : 'Выбранный кабинет' });
   return <div>
     <Select id={id} value={value ?? undefined} onChange={next => {
       setSelected({ value: next, label: options.find(option => option.value === next)?.label ?? 'Выбранный кабинет' });
       onChange?.(next ?? null);
     }} allowClear
-      showSearch={{ filterOption: false, onSearch: setSearch }} placeholder="Без привязки к кабинету"
+      showSearch={{ filterOption: false, onSearch: setSearch }} placeholder={filterMode ? 'Все кабинеты' : 'Без привязки к кабинету'}
       loading={query.isFetching} options={options} notFoundContent={query.isPending ? 'Загрузка…' : 'Кабинеты не найдены'}
       popupRender={menu => <>{menu}<Space className="classroom-picker-pages" wrap>
         <Button size="small" disabled={params.page === 1 || query.isFetching} onClick={() => setParams(p => ({ ...p, page: p.page - 1 }))}>Назад</Button>

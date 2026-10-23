@@ -1,11 +1,11 @@
 # SchoolCRM — ChatGPT Handoff
 
-**Последнее обновление:** 22.10.2026
+**Последнее обновление:** 23.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 3.1 — Classrooms Management (review и ручная приёмка подтверждены владельцем в задании 3.2)
-**Текущий этап:** Stage 3.2 — Equipment Management: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 3.2 и ручная приёмка владельцем
+**Последний принятый этап:** Stage 3.2 — Equipment Management (review и ручная приёмка подтверждены владельцем в задании 3.3)
+**Текущий этап:** Stage 3.3 — Equipment Search & Filtering: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 3.3 и ручная приёмка владельцем
 
 ---
 
@@ -833,3 +833,61 @@ Git main/HEAD bc088af сохранён; Stage 3.2 uncommitted/untracked, commit/
 Перед публикацией проверено совпадение всех 161 файлов проекта с review-архивом. Исходный код
 при подготовке публикации не менялся; добавлено только это документальное уточнение и указание
 разрешения в NEXT_STEPS.md.
+
+
+## 20. Stage 3.2 принят; Stage 3.3 реализован — 23.10.2026
+
+В задании 3.3 владелец подтвердил: 3.2 Completed / Accepted, независимый статический Code Review
+без блокирующих ошибок, ручная проверка и Git commit выполнены. Исходный чистый main/HEAD —
+`40992da5a14e446ac08caf3c59231a01a5d700a3`. Локальный origin/main совпадал. Git CLI ls-remote
+не получил credentials; GitHub connector compare подтвердил remote main identical (ahead/behind 0).
+Stage 3.2 опубликован. Предыдущие статусы ожидания сохраняются как история.
+
+**Stage 3.3 — Implemented / Pending Independent Code Review.** Расширен прежний GET `/api/equipment`,
+нового endpoint/сервиса/слоя нет. Параметры: page/pageSize/search/type/status/classroomId/
+withoutClassroom/sortBy/sortDirection. Search Trim ≤200, Name/Manufacturer/Model/IpAddress/SerialNumber/
+InventoryNumber через OR ILIKE, регистронезависимость PostgreSQL/Cyrillic, буквальные %/_/\ через
+параметризацию и явный ESCAPE. Type/Status/Classroom/withoutClassroom добавляются через AND.
+UUID/boolean в query record — сырой string для field ValidationProblem при malformed input,
+после Validate преобразуются в Guid?/bool; frontend отправляет UUID/boolean. Конфликт classroomId
++ withoutClassroom=true, invalid enums/sort дают 400. Старый page/pageSize контракт сохранён.
+
+AsNoTracking/IQueryable filters → CountAsync → classroom LEFT JOIN → allowlisted order → Id asc →
+Skip/Take → list DTO, async/CancellationToken, нет N+1. Sort: createdAt/name/manufacturer/model/type/
+status/classroomNumber/inventoryNumber, asc/desc, default createdAt asc/id asc, NULL всегда last;
+Type/Status лексически по English names, номер кабинета строковый. List дополнен IP/serial.
+Схема/Domain/CRUD/auth/dependencies/lockfiles не изменены, migration нет. EXPLAIN реального EF SQL
+на 25 fixture rows: Seq Scan + PK join + Sort + Limit, 0.328 ms; это не representative load test.
+Прежние ClassroomId и CreatedAt+Id индексы сохранены, pg_trgm не добавлен.
+
+React: прежняя /equipment, input debounce 350 ms/Trim, комбинированные Type/Status/Classroom
+(20/страница, server lookup, отдельный «Без кабинета»), sort/reset, page reset с сохранением размера,
+filtered total и возврат с пустой последней страницы. IP/serial видны, таблица скроллится внутри.
+Все условия в equipmentKeys.list; прежние AbortSignal/Query/private cache cleanup/mutation invalidation
+переиспользованы. Поздние GET не подменяют результаты; edit Printer→Switch/status/classroom обновляет
+активный фильтр. Teacher/Manager read-only, no-store/HTTPS/CSRF/MustChangePassword/IsActive/stamp сохранены.
+
+Финальные проверки: **96 unit + 86 настоящих PostgreSQL integration + 177 frontend passed,
+0 failed / 0 skipped**. Locked restore/build (0 warnings/errors), npm ci/typecheck/build/audit
+(0 vulnerabilities), Compose config/build прошли. Общий/equipment/classrooms HTTP smoke через Caddy,
+search/filters/sort/validation/security/OpenAPI, healthy disposable DB/API/Caddy — Passed.
+Browser Admin: IP/model/inventory/manufacturer, combined filters/detail/edit status→исчезновение
+из Active/reset/sort/page2; Teacher/Manager/Teacher+Manager search/read-only/reload/logout; 320×760
+и 1280×800 без page overflow; 0 console errors. Первые failures и их исправления описаны в PROJECT_STATE
+§13, включая EF positional projection, UI test selectors/timers и ожидаемый auth 429 при частом smoke.
+
+Основной localhost:8080 API/Caddy обновлён `up -d --no-deps --wait`, без migrate. DB container не
+пересоздан; отпечатки всех Identity/Classrooms/Equipment/migration данных до/после совпали,
+volumes и Data Protection сохранены. Health/HTTP smoke passed. Реальные рабочие записи не менялись.
+Fixture/credentials удалены после проверки, вкладка закрыта, viewport reset. Скриншоты вне Git.
+
+Review/ручная приёмка 3.3, рабочий login владельца, representative performance, Production TLS/
+сертификаты/firewall/сеть/full backup restore — Not Verified. Прежние last-write-wins и unknown
+mutation outcome сохраняются; страницы не являются snapshot при одновременном изменении данных.
+Vite chunk (~1268 kB/400 kB gzip) и fsevents warning остаются.
+
+Git main/HEAD 40992da не изменён; 18 modified + 4 untracked, staging/commit/push не выполнялись.
+Полный перечень файлов и команд — PROJECT_STATE §13; инструкции и checklist — README.
+Следующее действие — независимый review и принятие владельцем; затем его commit/push
+`feat: add equipment search and filtering`. Следующий план — Stage 3.4 Equipment Maintenance History,
+не начат и не разрешён автоматически. Stage 3 целиком не завершён.

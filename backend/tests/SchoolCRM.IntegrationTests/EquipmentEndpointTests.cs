@@ -35,7 +35,7 @@ public sealed class EquipmentEndpointTests
         var existing = await CreateAsync(admin);
         using var client = database.Factory.CreateBrowser();
         if (roles is not null) (await LoginAsync(client, await database.CreateUserAsync(roles.Split(',')))).EnsureSuccessStatusCode();
-        foreach (var path in new[] { "/api/equipment", $"/api/equipment/{existing.Id}" })
+        foreach (var path in new[] { "/api/equipment", "/api/equipment?search=Kyocera&type=Printer&sortBy=name&sortDirection=desc", $"/api/equipment/{existing.Id}" })
         {
             using var response = await client.GetAsync(path);
             Assert.Equal(read, (int)response.StatusCode); Assert.True(response.Headers.CacheControl?.NoStore);
@@ -165,7 +165,7 @@ public sealed class EquipmentEndpointTests
         }
         foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Put, HttpMethod.Delete })
         {
-            using var response = await SendAsync(admin, method, (method == HttpMethod.Get || method == HttpMethod.Post) ? "/api/equipment" : $"/api/equipment/{e.Id}",
+            using var response = await SendAsync(admin, method, (method == HttpMethod.Get || method == HttpMethod.Post) ? "/api/equipment?search=Kyocera" : $"/api/equipment/{e.Id}",
                 method == HttpMethod.Put || method == HttpMethod.Post ? Input() : null);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode); Assert.Contains("password_change_required", await response.Content.ReadAsStringAsync());
         }
@@ -188,7 +188,7 @@ public sealed class EquipmentEndpointTests
         }
         foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Put, HttpMethod.Delete })
             Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(client, method, method == HttpMethod.Put || method == HttpMethod.Delete
-                ? "/api/equipment/" + Guid.NewGuid() : "/api/equipment", method == HttpMethod.Put || method == HttpMethod.Post ? Input() : null, csrf, false)).StatusCode);
+                ? "/api/equipment/" + Guid.NewGuid() : "/api/equipment?search=Kyocera", method == HttpMethod.Put || method == HttpMethod.Post ? Input() : null, csrf, false)).StatusCode);
     }
 
     [PostgreSqlFact]
@@ -263,7 +263,7 @@ public sealed class EquipmentEndpointTests
         await using var database = await AuthenticationTestDatabase.CreateAsync();
         await using var factory = new AuthenticationTestFactory(database.ConnectionString, "Production");
         using var http = factory.CreateBrowser(); http.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
-        using var rejected = await http.GetAsync("/api/equipment");
+        using var rejected = await http.GetAsync("/api/equipment?search=Kyocera");
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode); Assert.True(rejected.Headers.CacheControl?.NoStore);
         using var https = factory.CreateBrowser(https: true);
         Assert.Equal(HttpStatusCode.Unauthorized, (await https.GetAsync("/api/equipment")).StatusCode);

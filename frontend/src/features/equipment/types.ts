@@ -25,6 +25,8 @@ export interface EquipmentListItem {
   model: string | null;
   type: EquipmentType;
   inventoryNumber: string | null;
+  ipAddress: string | null;
+  serialNumber: string | null;
   classroomId: string | null;
   classroomNumber: string | null;
   classroomName: string | null;
@@ -37,7 +39,19 @@ export interface EquipmentResponse extends EquipmentRequest {
   createdAt: string;
   updatedAt: string | null;
 }
-export interface EquipmentListQuery { page: number; pageSize: number }
+export const equipmentSortFields = { createdAt: 'Дата добавления', name: 'Название', manufacturer: 'Производитель',
+  model: 'Модель', type: 'Тип', status: 'Статус', classroomNumber: 'Номер кабинета', inventoryNumber: 'Инвентарный номер' } as const;
+export interface EquipmentListQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  type?: EquipmentType;
+  status?: EquipmentStatus;
+  classroomId?: string;
+  withoutClassroom?: boolean;
+  sortBy?: keyof typeof equipmentSortFields;
+  sortDirection?: 'asc' | 'desc';
+}
 export interface EquipmentPage { items: EquipmentListItem[]; page: number; pageSize: number; totalCount: number }
 export type EquipmentOperation = { kind: 'create'; request: EquipmentRequest }
   | { kind: 'update'; id: string; request: EquipmentRequest } | { kind: 'delete'; id: string };

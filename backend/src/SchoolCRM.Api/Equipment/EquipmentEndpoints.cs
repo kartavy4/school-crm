@@ -12,7 +12,11 @@ public static class EquipmentEndpoints
         {
             var errors = query.Validate();
             return errors.Count != 0 ? Results.ValidationProblem(errors) : Results.Ok(await equipment.ListAsync(query, token));
-        }).WithSummary("Получить оборудование; сортировка по дате создания и id")
+        }).WithSummary("Получить оборудование: поиск, тип, статус, кабинет, сортировка и страницы")
+            .WithDescription("search: название/производитель/модель/IP/серийный/инвентарный номер, до 200 символов. " +
+                "type/status: канонические имена enum. classroomId: непустой UUID; withoutClassroom: true/false, " +
+                "true несовместим с classroomId. sortBy: createdAt/name/manufacturer/model/type/status/classroomNumber/inventoryNumber; " +
+                "sortDirection: asc/desc. По умолчанию createdAt asc, id asc; NULL всегда в конце, дополнительный ключ id asc.")
             .Produces<EquipmentPage>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403);
 
         group.MapGet("/{id}", async (string id, IEquipmentService equipment, CancellationToken token) =>

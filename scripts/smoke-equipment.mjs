@@ -45,6 +45,22 @@ assert.equal(equipment.macAddress, '00:11:22:AA:BB:CC');
 assert.equal(equipment.classroomNumber, classroom.number);
 assert.equal((await admin.request(`/api/equipment/${equipment.id}`, 200)).id, equipment.id);
 assert.ok((await admin.request('/api/equipment?pageSize=1', 200)).totalCount >= 1);
+// Search remains the existing GET, with server filters and literal wildcard semantics.
+for (const search of ['ТЕСТОВЫЙ ПРИНТЕР', 'kyocera', 'p3150', '192.168.10.103', '00123', input.inventoryNumber]) {
+  const page = await admin.request('/api/equipment?search=' + encodeURIComponent(search), 200);
+  assert.equal(page.totalCount, 1); assert.equal(page.items[0].id, equipment.id);
+  assert.equal(page.items[0].ipAddress, input.ipAddress); assert.equal(page.items[0].serialNumber, input.serialNumber);
+}
+const combined = `search=Kyocera&type=Printer&status=Active&classroomId=${classroom.id}&sortBy=name&sortDirection=desc&pageSize=1`;
+assert.equal((await admin.request('/api/equipment?' + combined, 200)).items[0].id, equipment.id);
+assert.equal((await admin.request('/api/equipment?withoutClassroom=true', 200)).totalCount, 0);
+for (const search of ['%', '_', '\\', "' OR 1=1 --"])
+  assert.equal((await admin.request('/api/equipment?search=' + encodeURIComponent(search), 200)).totalCount, 0);
+for (const query of ['type=Unknown', 'status=Broken', 'classroomId=bad', 'withoutClassroom=bad',
+  `classroomId=${classroom.id}&withoutClassroom=true`, 'sortBy=passwordHash', 'sortDirection=random']) {
+  const problem = await admin.request('/api/equipment?' + query, 400); assert.ok(problem.errors);
+}
+console.log('PASS Equipment six-field search/Cyrillic/literal wildcards/combined filters/filtered count/sort/ValidationProblem');
 for (const status of ['Repair', 'Retired']) {
   const changed = await admin.write(`/api/equipment/${equipment.id}`, { ...input, status }, 200, 'PUT');
   assert.equal(changed.status, status);
@@ -58,19 +74,21 @@ await admin.write('/api/equipment', { ...input, status: 'Online' }, 400);
 const openapi = await admin.request('/api/openapi/v1.json', 200);
 const operations = Object.entries(openapi.paths).filter(([path]) => path.startsWith('/api/equipment'));
 assert.equal(operations.reduce((sum, [, methods]) => sum + Object.keys(methods).filter(m => ['get', 'post', 'put', 'delete'].includes(m)).length, 0), 5);
+assert.deepEqual(operations.find(([path]) => path.replace(/\/$/, '') === '/api/equipment')[1].get.parameters.map(p => p.name.toLowerCase()).sort(),
+  ['page', 'pagesize', 'search', 'type', 'status', 'classroomid', 'withoutclassroom', 'sortby', 'sortdirection'].sort());
 console.log('PASS Admin Equipment create/read/update Repair+Retired/pagination/classroom/validation/CSRF/no-store/OpenAPI');
 const browserAccounts = {};
 for (const [key, roles] of [['teacher', ['Teacher']], ['manager', ['Manager']], ['teacherManager', ['Teacher', 'Manager']]]) {
   const credential = await admin.write('/api/users', { userName: `equipment-${key}-${suffix}`, displayName: `Вымышленный ${key}`, roles }, 201);
   const browser = new Browser();
   await browser.login({ userName: credential.user.userName, password: credential.temporaryPassword });
-  const required = await browser.request('/api/equipment', 403);
+  const required = await browser.request('/api/equipment?search=Kyocera', 403);
   assert.equal(required.code, 'password_change_required');
   const password = randomBytes(24).toString('hex') + '!aA1';
   await browser.write('/api/auth/change-password', { currentPassword: credential.temporaryPassword, newPassword: password }, 204);
   const account = { userName: credential.user.userName, password };
   await browser.login(account);
-  await browser.request('/api/equipment', 200); await browser.request(`/api/equipment/${equipment.id}`, 200);
+  await browser.request('/api/equipment?search=Kyocera&type=Printer&sortBy=name', 200); await browser.request(`/api/equipment/${equipment.id}`, 200);
   await browser.write('/api/equipment', input, 403);
   await browser.write(`/api/equipment/${equipment.id}`, input, 403, 'PUT');
   await browser.write(`/api/equipment/${equipment.id}`, undefined, 403, 'DELETE');
@@ -82,6 +100,18 @@ for (const [key, roles] of [['teacher', ['Teacher']], ['manager', ['Manager']], 
 await admin.write(`/api/equipment/${equipment.id}`, undefined, 204, 'DELETE');
 await admin.request(`/api/equipment/${equipment.id}`, 404);
 assert.equal((await admin.request(`/api/classrooms/${classroom.id}`, 200)).id, classroom.id);
+if (process.env.SCHOOLCRM_SEED_BROWSER === 'true') {
+  for (let i = 0; i < 25; i++) await admin.write('/api/equipment', { ...input, name: `Устройство ${String(i).padStart(2, '0')}`,
+    manufacturer: i === 0 ? 'Kyocera' : 'Fixture', model: i === 1 ? 'SwitchModel' : 'P3150dn',
+    type: i === 1 ? 'Switch' : i === 2 ? 'Computer' : 'Printer', status: i % 3 === 0 ? 'Active' : 'Reserve',
+    ipAddress: i === 0 ? '192.0.2.103' : null, serialNumber: `000${i}`, inventoryNumber: `INV-00${i}`,
+    classroomId: i % 2 === 0 ? classroom.id : null }, 201);
+  const first = await admin.request('/api/equipment?sortBy=name&pageSize=20', 200);
+  const next = await admin.request('/api/equipment?sortBy=name&pageSize=20&page=2', 200);
+  assert.equal(first.totalCount, 25); assert.equal(next.items.length, 5);
+  assert.equal(new Set([...first.items, ...next.items].map(item => item.id)).size, 25);
+  console.log('PASS 25 fictional browser records/server pages without duplicates');
+}
 await admin.write('/api/auth/logout', undefined, 204); await admin.request('/api/equipment', 401);
 const output = join(dirname(credentialsPath), 'equipment-browser-credentials.json');
 await writeFile(output, JSON.stringify(browserAccounts), { mode: 0o600 });

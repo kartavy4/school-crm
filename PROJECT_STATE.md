@@ -1,14 +1,16 @@
 # SchoolCRM — Project State
 
-**Версия:** 1.7
+**Версия:** 1.8
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 3.2 — Equipment Management: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 3.3 — Equipment Search & Filtering: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 22.10.2026
+**Дата:** 23.10.2026
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
+
+**Stage 3.2:** Completed / Accepted — независимый статический review без блокирующих ошибок, ручная приёмка и commit подтверждены владельцем в задании 3.3. Commit `40992da`; удалённый `main` проверен через GitHub connector и совпадает.
 
 ## 1. Область и история
 
@@ -474,7 +476,7 @@ Development окружение. Причина: Stage 3.1 первоначаль
 Предыдущие строки об отсутствии commit/push относятся к моменту исходных отчётов.
 
 
-## 12. Stage 3.2 — Equipment Management, 22.10.2026
+## 12. Stage 3.2 — Equipment Management, 22.10.2026 (исторический отчёт)
 
 **Implemented / Pending Independent Code Review.** Технические проверки выполнены; независимый
 review и приёмка владельцем ещё ожидаются. Stage 3.1 принят владельцем согласно заданию 3.2:
@@ -670,3 +672,160 @@ scripts/smoke.mjs
 Перед публикацией проверено совпадение всех 161 файлов проекта с review-архивом. Исходный код
 при подготовке публикации не менялся; добавлено только это документальное уточнение и указание
 разрешения в NEXT_STEPS.md.
+
+
+## 13. Stage 3.3 — Equipment Search & Filtering, 23.10.2026
+
+**Implemented / Pending Independent Code Review.** Владелец ещё не принял Stage 3.3.
+В задании подтверждено принятие 3.2; прежние статусы ожидания в §12 и разделе публикации — история.
+Начальное дерево чистое, ветка `main`, HEAD `40992da5a14e446ac08caf3c59231a01a5d700a3`.
+Локальный origin/main совпадал. `git ls-remote origin refs/heads/main` не смог получить Git credentials;
+затем GitHub connector compare `40992da…main` подтвердил identical, ahead/behind 0: Stage 3.2 опубликован.
+
+### Backend / PostgreSQL
+
+- Расширен только GET `/api/equipment`: page/pageSize/search/type/status/classroomId/withoutClassroom/
+  sortBy/sortDirection. Старый запрос page=1&pageSize=20 сохраняет поведение. Domain, CRUD,
+  DbContext, схема, enums, migrations/snapshot, auth и зависимости не изменены.
+- Application EquipmentListQuery валидирует канонические enum names, search после Trim до 200,
+  controls, UUID != empty, boolean, конфликт classroomId + withoutClassroom=true и allowlist sort.
+  ClassroomId/WithoutClassroom в query DTO принимают сырой string, чтобы malformed UUID/boolean
+  возвращали ValidationProblem с полем, а не стандартную ошибку Minimal API binding. После Validate
+  используются ClassroomKey (Guid?) / OnlyWithoutClassroom (bool); frontend отправляет UUID/boolean.
+  page/pageSize остаются int с прежними ограничениями 1–1000000 / 1–100.
+- Общий поиск: Name OR Manufacturer OR Model OR IpAddress OR SerialNumber OR InventoryNumber.
+  Частичный PostgreSQL ILIKE, регистр/кириллица по locale БД, NULL-safe. Шаблон параметризован;
+  сначала экранируются обратный слеш, затем % и _, явно указан ESCAPE '\'. Ввод не становится SQL
+  или wildcard; ведущие нули и исходные значения не меняются.
+- Type AND Status AND ClassroomId/withoutClassroom AND search. Неизвестный UUID кабинета возвращает
+  пустую страницу. Исходный IQueryable AsNoTracking → filters → CountAsync → LEFT JOIN Classroom →
+  OrderBy → Id asc → Skip/Take → DTO → ToListAsync; CancellationToken сохранён. Count без лишнего join.
+  Один count + одна страница, нет N+1/выгрузки таблицы в память.
+- SortBy: createdAt/name/manufacturer/model/type/status/classroomNumber/inventoryNumber; asc/desc.
+  По умолчанию CreatedAt asc, Id asc. NULL всегда в конце, Id всегда asc при равных ключах.
+  Type/Status сортируются по хранимым английским строкам; номер кабинета лексически, без integer.
+  В list DTO аддитивно добавлены IpAddress и SerialNumber, response envelope и POST/PUT не менялись.
+- В fixture проверен фактический EF SQL: ILIKE с параметрами и ESCAPE, LEFT JOIN, ORDER BY, LIMIT/OFFSET,
+  проекция только полей списка. EXPLAIN (ANALYZE, BUFFERS) этого SQL через PREPARE на 25 вымышленных
+  устройствах: Seq Scan Equipment (24 filtered out) → PK_Classrooms index join → Sort → Limit;
+  execution 0.328 ms, planning 3.143 ms, shared hit 9. Это проверка маленькой fixture, не нагрузочный
+  benchmark. B-tree ClassroomId и (CreatedAt,Id) сохранены; substring ILIKE может сканировать таблицу.
+  Репрезентативная нагрузка Not Verified; оснований добавлять индексы/pg_trgm/migration нет.
+
+### React / безопасность
+
+- Существующая `/equipment`: общий input (debounce 350 ms, Trim), Type/Status Select,
+  bounded searchable ClassroomPicker (20/страница) с «Все кабинеты» / конкретным / «Без кабинета»,
+  восемь полей сортировки и направление. Форма Equipment использует прежнее поведение picker.
+- Фильтры объединяются и сохраняются при поиске/смене страниц; изменения условий сбрасывают page=1,
+  сохраняют pageSize. Reset очищает все условия и sort, сохраняет pageSize. Опустевшая последняя
+  страница корректируется прежним механизмом. IP/serial видны в таблице, прокрутка внутри таблицы.
+- Различаются empty registry/no matches, есть loading/error/retry и безопасное сообщение 400 для поиска.
+  Все параметры входят в прежний equipmentKeys.list(params); AbortSignal + Query изолируют поздние
+  ответы. Прежняя invalidation equipment после mutation обновляет отфильтрованные списки/detail.
+  Нет polling, optimistic updates или automatic mutation retry; logout/смена identity очищают cache.
+- Cookie auth, Admin-only mutations, CSRF, IsActive/SecurityStamp, MustChangePassword, no-store и
+  Production HTTPS сохранены. Anonymous 401; Teacher/Manager/Teacher+Manager читают, mutations 403.
+
+### Фактически выполненные проверки
+
+| Команда / проверка | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| `dotnet restore backend/SchoolCRM.slnx --locked-mode` | успешно | 0 | 0 |
+| `dotnet build backend/SchoolCRM.slnx --no-restore` (финальный) | 0 warnings / errors | 0 | 0 |
+| `dotnet test backend/tests/SchoolCRM.UnitTests --no-build` | 96 | 0 | 0 |
+| `node scripts/test-backend.mjs` — unit, Release/Docker | 96 | 0 | 0 |
+| тот же harness — настоящая disposable PostgreSQL integration | 86 | 0 | 0 |
+| `cd frontend && npm ci` | успешно, lockfile сохранён | 0 | 0 |
+| `npm --prefix frontend run typecheck` | успешно | 0 | 0 |
+| `npm --prefix frontend test` | 177 | 0 | 0 |
+| `npm --prefix frontend run build` | успешно | 0 | 0 |
+| `npm --prefix frontend audit` | 0 vulnerabilities | 0 | 0 |
+| `docker compose config --quiet`; `docker compose build` | успешно | 0 | 0 |
+| `node scripts/auth-browser-environment.mjs` | tmpfs DB/keys + API/Caddy healthy | 0 | 0 |
+| `SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs` | успешно | 0 | 0 |
+| fixture credentials + `SCHOOLCRM_SEED_BROWSER=true node scripts/smoke-equipment.mjs` | успешно, CRUD/search/filter/sort/CSRF/RBAC/OpenAPI/pages | 0 | 0 |
+| fixture credentials + `node scripts/smoke-classrooms.mjs` (финальный) | успешно | 0 | 0 |
+| настоящий браузер через fixture Caddy | Admin и 3 read-only роли, подробнее ниже | 0 | 0 |
+| основной Development: health/HTTP/assets/data preservation | успешно | 0 | 0 |
+| `git diff --check` | успешно | 0 | 0 |
+
+Добавлены 8 unit cases и 4 PostgreSQL cases с группами сценариев; прежняя security matrix расширена
+поисковыми URL. Frontend: 13 новых UI/query cases + 1 API case, весь прежний набор сохранён.
+Проверены six-field search/case/Cyrillic/NULL/leading zeros/literal %/_/\/injection text; AND filters,
+validation, filtered totals/pages, все 8 сортировок в обоих направлениях, NULL last и Id ties.
+Frontend проверяет debounce/abort/late response, filters/lookup/sort/reset/pageSize, no matches,
+400/401/403/retry, изменение Printer→Switch и возврат с опустевшей последней страницы.
+
+Первый DB-прогон: 96 unit passed, 77 integration passed / 9 failed — EF не переводил доступ к
+свойствам промежуточного positional record в ORDER BY. Исправлено MemberInit-проекцией private
+ListRow; финальный полный прогон 86/86. Первые новые UI-прогоны 8/13, затем 10/13: исправлены
+тестовые selectors Ant Design и сброс fake timers после async query. Финальный полный 177/177.
+Первый вызов npm typecheck из корня дал ENOENT package.json; выполнен успешно из frontend.
+Первый smoke-classrooms сразу после других auth smoke получил 429 (общий штатный rate limiter);
+повтор после окна прошёл полностью, лимит не изменялся. Эти попытки не выдаются за Passed.
+Прежние npm fsevents install-scripts и Vite chunk warnings сохранены (JS 1267.69 kB / gzip 399.70 kB).
+
+Browser smoke: Admin login; поиск IP 192.0.2.103, модели SwitchModel, inventory INV-002,
+manufacturer kyocera; search+Printer+Active+Classroom; detail; изменение статуса на Repair удалило
+строку из Active; reset; Name desc и вторая страница (5 из 25). 320×760 и 1280×800:
+scrollWidth=clientWidth, фильтры доступны, таблица прокручивается внутри. Teacher/Manager/
+Teacher+Manager: поиск, отсутствие add/edit, reload сохраняет сессию, logout возвращает login.
+Browser error logs: 0. Все известные пароли fixture отсутствовали в API logs при проверке.
+Screenshots сохранены вне Git в каталоге визуализаций чата. Вкладка закрыта, viewport override снят.
+
+### Основной Development
+
+После успешных проверок выполнен `docker compose up -d --no-deps --wait schoolcrm-api schoolcrm-web`.
+PostgreSQL container не пересоздавался. Агрегированные отпечатки всех семи Identity-таблиц,
+Classrooms, Equipment и __EFMigrationsHistory до/после совпали; содержимое не выводилось.
+Database/Data Protection volumes сохранены, migrations не запускались. Три сервиса healthy;
+`SCHOOLCRM_URL=http://localhost:8080 node scripts/smoke.mjs` passed; SHA256 обслуживаемых JS/CSS
+совпадают с frontend/dist, OpenAPI показывает ровно 9 параметров списка. Основной адрес:
+http://localhost:8080/equipment (обновить ранее открытую вкладку). Рабочая identity не использовалась.
+
+### Ограничения / следующее действие
+
+Независимый review и приёмка владельцем Stage 3.3 ещё ожидаются. Production HTTPS/Caddy/certificates/
+firewall, школьная сеть, representative load и полный restore backup — Not Verified. Production HTTP
+rejection проверен интеграционно; это не проверка реального TLS deployment. Last-write-wins и
+неопределённость результата при потере mutation response остаются прежними. Offset pagination
+детерминирована для неизменных данных; concurrent inserts/updates не дают snapshot между страницами.
+Stage 3.4 Maintenance History не начат. Следующий шаг — независимый Code Review и checklist README.
+
+### Файлы / Git
+
+Ветка `main`, исходный и итоговый HEAD `40992da5a14e446ac08caf3c59231a01a5d700a3`.
+Итог — 18 modified + 4 untracked файла (включая документацию); index не изменялся.
+Commit/push/reset/clean не выполнялись. Предлагаемый commit владельцу после review:
+`feat: add equipment search and filtering`.
+
+```text
+CHATGPT_HANDOFF.md
+NEXT_STEPS.md
+PROJECT_STATE.md
+README.md
+ROADMAP.md
+backend/src/SchoolCRM.Api/Equipment/EquipmentEndpoints.cs
+backend/src/SchoolCRM.Application/Equipment/EquipmentContracts.cs
+backend/src/SchoolCRM.Infrastructure/Equipment/EquipmentService.cs
+backend/tests/SchoolCRM.IntegrationTests/EquipmentEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/EquipmentSearchTests.cs (new)
+backend/tests/SchoolCRM.UnitTests/EquipmentListQueryTests.cs (new)
+frontend/src/features/equipment/api/equipment.test.ts
+frontend/src/features/equipment/api/errors.ts
+frontend/src/features/equipment/components/ClassroomPicker.tsx
+frontend/src/features/equipment/components/Equipment.test.tsx
+frontend/src/features/equipment/components/EquipmentFilters.tsx (new)
+frontend/src/features/equipment/components/EquipmentPage.tsx
+frontend/src/features/equipment/components/EquipmentSearch.test.tsx (new)
+frontend/src/features/equipment/types.ts
+frontend/src/styles.css
+frontend/src/test/equipmentServer.ts
+scripts/smoke-equipment.mjs
+```
+
+AGENTS.md, REQUIREMENTS.md, ARCHITECTURE.md, Domain, migrations/snapshot и lockfiles не изменены.
+Исторические строки Stage 3.2 в ARCHITECTURE не актуализировались: нового архитектурного решения нет;
+актуальный статус — этот раздел. Временные fixture containers/networks/tmpfs/credentials удалены
+после smoke; основной Compose продолжает работать.

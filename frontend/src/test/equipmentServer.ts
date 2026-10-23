@@ -20,8 +20,17 @@ export function mockEquipmentServer() {
     const id = config.url.split('/')[2]; const record = equipment.items.find(item => item.id === id);
     let data: unknown; let status = 200;
     if (config.method === 'get' && !id) {
-      const { page, pageSize } = config.params;
-      data = { items: structuredClone(equipment.items.slice((page - 1) * pageSize, page * pageSize)), totalCount: equipment.items.length, page, pageSize };
+      const { page, pageSize, search, type, status, classroomId, withoutClassroom, sortBy, sortDirection } = config.params;
+      const term = search?.toLocaleLowerCase();
+      const items = equipment.items.filter(item => (!term || [item.name, item.manufacturer, item.model, item.ipAddress, item.serialNumber, item.inventoryNumber]
+        .some(value => value?.toLocaleLowerCase().includes(term))) && (!type || item.type === type) && (!status || item.status === status)
+        && (!classroomId || item.classroomId === classroomId) && (!withoutClassroom || item.classroomId === null));
+      if (sortBy) items.sort((a, b) => {
+        const left = a[sortBy as keyof EquipmentResponse]; const right = b[sortBy as keyof EquipmentResponse];
+        if (left == null || right == null) return left == null ? (right == null ? a.id.localeCompare(b.id) : 1) : -1;
+        return String(left).localeCompare(String(right)) * (sortDirection === 'desc' ? -1 : 1) || a.id.localeCompare(b.id);
+      });
+      data = { items: structuredClone(items.slice((page - 1) * pageSize, page * pageSize)), totalCount: items.length, page, pageSize };
     } else if (config.method === 'get') {
       if (!record) throw httpError(404);
       data = structuredClone(record);

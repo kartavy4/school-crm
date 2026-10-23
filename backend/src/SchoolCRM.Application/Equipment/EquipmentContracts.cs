@@ -3,7 +3,8 @@ using SchoolCRM.Domain.Equipment;
 namespace SchoolCRM.Application.Equipment;
 
 public sealed record EquipmentListItemResponse(Guid Id, string Name, string? Manufacturer, string? Model,
-    string Type, string? InventoryNumber, Guid? ClassroomId, string? ClassroomNumber, string? ClassroomName, string Status);
+    string Type, string? InventoryNumber, Guid? ClassroomId, string? ClassroomNumber, string? ClassroomName, string Status,
+    string? IpAddress, string? SerialNumber);
 
 public sealed record EquipmentResponse(Guid Id, string Name, string? Manufacturer, string? Model, string Type,
     string? SerialNumber, string? InventoryNumber, string? IpAddress, string? MacAddress, Guid? ClassroomId,
@@ -12,13 +13,36 @@ public sealed record EquipmentResponse(Guid Id, string Name, string? Manufacture
 
 public sealed record EquipmentPage(IReadOnlyList<EquipmentListItemResponse> Items, int Page, int PageSize, int TotalCount);
 
-public sealed record EquipmentListQuery(int Page = 1, int PageSize = 20)
+// UUID/boolean query text is validated explicitly so malformed input also returns ValidationProblem.
+public sealed record EquipmentListQuery(int Page = 1, int PageSize = 20, string? Search = null,
+    string? Type = null, string? Status = null, string? ClassroomId = null, string? WithoutClassroom = null,
+    string? SortBy = null, string? SortDirection = null)
 {
+    public string? SearchText => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
+    public Guid? ClassroomKey => ClassroomId is null ? null : Guid.Parse(ClassroomId);
+    public bool OnlyWithoutClassroom => WithoutClassroom is not null && bool.Parse(WithoutClassroom);
+
     public Dictionary<string, string[]> Validate()
     {
         var errors = new Dictionary<string, string[]>();
         if (Page is < 1 or > 1_000_000) errors[nameof(Page)] = ["Номер страницы должен быть от 1 до 1000000."];
         if (PageSize is < 1 or > 100) errors[nameof(PageSize)] = ["Размер страницы должен быть от 1 до 100."];
+        if (SearchText?.Length > 200 || Search?.Any(char.IsControl) == true)
+            errors[nameof(Search)] = ["Поисковая строка должна содержать до 200 символов без управляющих символов."];
+        if (Type is not null && !Enum.GetNames<EquipmentType>().Contains(Type))
+            errors[nameof(Type)] = ["Выберите допустимый тип оборудования."];
+        if (Status is not null && !Enum.GetNames<EquipmentStatus>().Contains(Status))
+            errors[nameof(Status)] = ["Выберите допустимый статус оборудования."];
+        if (ClassroomId is not null && (!Guid.TryParse(ClassroomId, out var id) || id == Guid.Empty))
+            errors[nameof(ClassroomId)] = ["Укажите непустой идентификатор кабинета UUID."];
+        if (WithoutClassroom is not null && !bool.TryParse(WithoutClassroom, out _))
+            errors[nameof(WithoutClassroom)] = ["Укажите true или false."];
+        if (ClassroomId is not null && bool.TryParse(WithoutClassroom, out var without) && without)
+            errors[nameof(WithoutClassroom)] = ["Нельзя одновременно выбрать кабинет и оборудование без кабинета."];
+        if (SortBy is not null && SortBy is not ("createdAt" or "name" or "manufacturer" or "model" or "type" or "status" or "classroomNumber" or "inventoryNumber"))
+            errors[nameof(SortBy)] = ["Выберите допустимое поле сортировки."];
+        if (SortDirection is not null && SortDirection is not ("asc" or "desc"))
+            errors[nameof(SortDirection)] = ["Направление сортировки должно быть asc или desc."];
         return errors;
     }
 }

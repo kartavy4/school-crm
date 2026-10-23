@@ -56,7 +56,7 @@ it('preserves anonymous and required-password route guards', async () => {
 });
 it('shows loading and empty states', async () => {
   const pending = deferred(); mock.equipment.items = []; mock.equipment.beforeRequest = () => pending.promise; openApp();
-  await screen.findByText('Загружаем оборудование…'); await act(async () => pending.resolve()); await screen.findByText('Оборудования пока нет');
+  await screen.findByText('Загружаем оборудование…'); await act(async () => pending.resolve()); await screen.findByText('В реестре нет оборудования.');
 });
 it('retries failed reads without losing the session', async () => {
   mock.equipment.error = new AxiosError('Network Error'); const { client } = openApp(); await screen.findByText(/Не удалось загрузить оборудование/);
@@ -148,7 +148,7 @@ it('requires delete confirmation, cancel performs no request, success removes de
   await userEvent.click(screen.getByRole('button', { name: 'Удалить' })); let dialog = await screen.findByRole('dialog'); expect(within(dialog).getByText(equipmentDeleteWarning)).toBeTruthy();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Отмена' })); expect(writes()).toHaveLength(0);
   await userEvent.click(screen.getByRole('button', { name: 'Удалить' })); dialog = await screen.findByRole('dialog');
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' })); await screen.findByText('Оборудование удалено'); await screen.findByText('Оборудования пока нет');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' })); await screen.findByText('Оборудование удалено'); await screen.findByText('В реестре нет оборудования.');
   expect(writes()).toHaveLength(1); expect(writes()[0].method).toBe('delete'); expect(client.getQueryData(equipmentKeys.detail(testEquipment.id))).toBeUndefined();
 });
 it.each([409, 500, undefined])('does not retry or show success after delete failure %s', async status => {

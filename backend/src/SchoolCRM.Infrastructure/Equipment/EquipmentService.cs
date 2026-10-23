@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using SchoolCRM.Domain.Equipment;
 using Npgsql;
 using SchoolCRM.Application.Equipment;
 using SchoolCRM.Infrastructure.Persistence;
@@ -22,18 +24,73 @@ public sealed class EquipmentService(AppDbContext db) : IEquipmentService
 
     public async Task<EquipmentPage> ListAsync(EquipmentListQuery query, CancellationToken token)
     {
-        var total = await db.Equipment.CountAsync(token);
-        var page = db.Equipment.AsNoTracking().OrderBy(e => e.CreatedAt).ThenBy(e => e.Id)
-            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize);
-        var items = await (from equipment in page
+        var source = db.Equipment.AsNoTracking();
+        if (query.SearchText is { } search)
+        {
+            var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            source = source.Where(e => EF.Functions.ILike(e.Name, pattern, "\\") ||
+                (e.Manufacturer != null && EF.Functions.ILike(e.Manufacturer, pattern, "\\")) ||
+                (e.Model != null && EF.Functions.ILike(e.Model, pattern, "\\")) ||
+                (e.IpAddress != null && EF.Functions.ILike(e.IpAddress, pattern, "\\")) ||
+                (e.SerialNumber != null && EF.Functions.ILike(e.SerialNumber, pattern, "\\")) ||
+                (e.InventoryNumber != null && EF.Functions.ILike(e.InventoryNumber, pattern, "\\")));
+        }
+        if (query.Type is { } type)
+        {
+            var value = Enum.Parse<EquipmentType>(type);
+            source = source.Where(e => e.Type == value);
+        }
+        if (query.Status is { } status)
+        {
+            var value = Enum.Parse<EquipmentStatus>(status);
+            source = source.Where(e => e.Status == value);
+        }
+        if (query.ClassroomKey is { } classroomId) source = source.Where(e => e.ClassroomId == classroomId);
+        if (query.OnlyWithoutClassroom) source = source.Where(e => e.ClassroomId == null);
+        var total = await source.CountAsync(token);
+        var rows = from equipment in source
             join classroom in db.Classrooms on equipment.ClassroomId equals classroom.Id into classrooms
             from classroom in classrooms.DefaultIfEmpty()
-            orderby equipment.CreatedAt, equipment.Id
-            select new EquipmentListItemResponse(equipment.Id, equipment.Name, equipment.Manufacturer, equipment.Model,
-                equipment.Type.ToString(), equipment.InventoryNumber, equipment.ClassroomId,
-                classroom == null ? null : classroom.Number, classroom == null ? null : classroom.Name,
-                equipment.Status.ToString())).ToListAsync(token);
+            select new ListRow { Equipment = equipment, ClassroomNumber = classroom == null ? null : classroom.Number,
+                ClassroomName = classroom == null ? null : classroom.Name };
+        var descending = query.SortDirection == "desc";
+        var ordered = query.SortBy switch
+        {
+            "name" => Order(rows, r => r.Equipment.Name, descending),
+            "manufacturer" => OrderNullable(rows, r => r.Equipment.Manufacturer, r => r.Equipment.Manufacturer == null, descending),
+            "model" => OrderNullable(rows, r => r.Equipment.Model, r => r.Equipment.Model == null, descending),
+            "inventoryNumber" => OrderNullable(rows, r => r.Equipment.InventoryNumber, r => r.Equipment.InventoryNumber == null, descending),
+            "classroomNumber" => OrderNullable(rows, r => r.ClassroomNumber, r => r.ClassroomNumber == null, descending),
+            // EF converts enums to their stored canonical strings: order is lexical, not the enum ordinal or UI label.
+            "type" => Order(rows, r => r.Equipment.Type, descending),
+            "status" => Order(rows, r => r.Equipment.Status, descending),
+            _ => Order(rows, r => r.Equipment.CreatedAt, descending)
+        };
+        var items = await ordered.ThenBy(r => r.Equipment.Id)
+            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
+            .Select(r => new EquipmentListItemResponse(r.Equipment.Id, r.Equipment.Name, r.Equipment.Manufacturer,
+                r.Equipment.Model, r.Equipment.Type.ToString(), r.Equipment.InventoryNumber, r.Equipment.ClassroomId,
+                r.ClassroomNumber, r.ClassroomName, r.Equipment.Status.ToString(), r.Equipment.IpAddress,
+                r.Equipment.SerialNumber)).ToListAsync(token);
         return new(items, query.Page, query.PageSize, total);
+    }
+
+    private sealed class ListRow
+    {
+        public required EquipmentEntity Equipment { get; init; }
+        public string? ClassroomNumber { get; init; }
+        public string? ClassroomName { get; init; }
+    }
+
+    private static IOrderedQueryable<ListRow> Order<T>(IQueryable<ListRow> source,
+        Expression<Func<ListRow, T>> key, bool descending)
+        => descending ? source.OrderByDescending(key) : source.OrderBy(key);
+
+    private static IOrderedQueryable<ListRow> OrderNullable(IQueryable<ListRow> source,
+        Expression<Func<ListRow, string?>> key, Expression<Func<ListRow, bool>> isNull, bool descending)
+    {
+        var ordered = source.OrderBy(isNull);
+        return descending ? ordered.ThenByDescending(key) : ordered.ThenBy(key);
     }
 
     public Task<EquipmentResponse?> GetAsync(Guid id, CancellationToken token) => Details(id).SingleOrDefaultAsync(token);

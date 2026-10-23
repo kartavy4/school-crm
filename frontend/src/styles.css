@@ -71,3 +71,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
 @media (max-width: 640px) {
   .app-header .user-menu.ant-btn { max-width: calc(100% - 84px); min-width: 0; }
 }
+
+.equipment-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.equipment-filters label { display: block; margin-bottom: 6px; }
+.equipment-filters .ant-select { width: 100%; }
+.equipment-search { grid-column: 1 / -1; }
+.equipment-search-hint { display: block; color: #667085; font-size: 12px; margin-top: 4px; }
+.equipment-filter-reset { align-self: end; justify-self: start; }
+@media (max-width: 640px) {
+  .equipment-filters { grid-template-columns: minmax(0, 1fr); }
+  .equipment-filter-reset { width: 100%; }
+}

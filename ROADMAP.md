@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 3.2 — Equipment Management (Implemented / Pending Independent Code Review)
+**Текущий этап:** 3.3 — Equipment Search & Filtering (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -238,7 +238,7 @@ Stage 3.1 отдельно разрешён заданием
 
 ## 6. Этап 3 — Equipment & Classrooms
 
-**Статус:** In Progress — 3.1 Completed / Accepted; 3.2 Implemented / Pending Independent Code Review; Stage 3 целиком не завершён
+**Статус:** In Progress — 3.1/3.2 Completed / Accepted; 3.3 Implemented / Pending Independent Code Review; Stage 3 целиком не завершён
 
 ### Цель
 
@@ -261,10 +261,9 @@ builds/Compose/health/HTTP/browser smoke. Основное Development окру�
 
 ### Итерация 3.2 — Оборудование
 
-**Implemented / Pending Independent Code Review — 22.10.2026.** 88 unit / 82 настоящих PostgreSQL
-integration / 163 frontend passed, без failed/skipped; restore/build/audit/Compose/health/HTTP/browser
-проверены. Основной Development обновлён с backup и сохранностью Identity/Classrooms.
-Review и ручная приёмка владельцем ожидаются; подробности — PROJECT_STATE §12.
+**Completed / Accepted.** В задании 3.3 владелец подтвердил независимый статический review без
+блокирующих ошибок, ручную приёмку и commit `40992da`. GitHub connector подтвердил публикацию
+remote main. История реализации и исходных проверок — PROJECT_STATE §12.
 
 - [x] Создать Equipment.
 - [x] Создать типы оборудования.
@@ -279,16 +278,22 @@ Review и ручная приёмка владельцем ожидаются; �
 
 ### Итерация 3.3 — Поиск
 
-- [ ] Поиск по названию.
-- [ ] Поиск по модели.
-- [ ] Поиск по IP-адресу.
-- [ ] Поиск по серийному номеру.
-- [ ] Поиск по инвентарному номеру.
-- [ ] Фильтрация по типу.
-- [ ] Фильтрация по кабинету.
-- [ ] Фильтрация по статусу.
-- [ ] Серверная пагинация.
-- [ ] Сортировка.
+**Implemented / Pending Independent Code Review — 23.10.2026.** 96 unit / 86 PostgreSQL integration /
+177 frontend passed, 0 failed/skipped; builds/audit/Compose/HTTP/browser smoke прошли.
+Основной localhost обновлён без миграции и изменения данных. Приёмка владельцем ожидается;
+решения, проверки и ограничения — PROJECT_STATE §13.
+
+- [x] Поиск по названию.
+- [x] Поиск по производителю.
+- [x] Поиск по модели.
+- [x] Поиск по IP-адресу.
+- [x] Поиск по серийному номеру.
+- [x] Поиск по инвентарному номеру.
+- [x] Фильтрация по типу.
+- [x] Фильтрация по кабинету, включая «Без кабинета».
+- [x] Фильтрация по статусу и комбинации с поиском.
+- [x] Серверная пагинация и filtered totalCount.
+- [x] Серверная сортировка с allowlist, NULL last и Id tie-breaker.
 
 ### Итерация 3.4 — История обслуживания
 
