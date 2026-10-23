@@ -5,6 +5,7 @@ import { equipmentErrorMessage } from '../api/errors';
 import { equipmentTypes } from '../types';
 import { EquipmentStatusTag } from './EquipmentStatusTag';
 import { ClassroomDetailsDrawer } from '../../classrooms/components/ClassroomDetailsDrawer';
+import { EquipmentMaintenanceHistory } from './EquipmentMaintenanceHistory';
 
 export function EquipmentDetailsDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const query = useEquipment(id);
@@ -14,7 +15,7 @@ export function EquipmentDetailsDrawer({ id, onClose }: { id: string; onClose: (
     extra={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Обновить</Button>}>
     {query.isPending ? <Spin aria-label="Загрузка оборудования" /> : query.isError ? <Alert showIcon type="error"
       title={equipmentErrorMessage(query.error)} action={<Button onClick={() => void query.refetch()}>Повторить</Button>} /> : equipment &&
-      <Descriptions column={1} className="equipment-details" items={[
+      <><Descriptions column={1} className="equipment-details" items={[
         { key: 'name', label: 'Название', children: equipment.name },
         { key: 'type', label: 'Тип', children: equipmentTypes[equipment.type] },
         { key: 'status', label: 'Статус', children: <EquipmentStatusTag status={equipment.status} /> },
@@ -27,7 +28,7 @@ export function EquipmentDetailsDrawer({ id, onClose }: { id: string; onClose: (
         { key: 'notes', label: 'Комментарий', children: equipment.notes ?? 'Не указан' },
         { key: 'created', label: 'Добавлено', children: new Date(equipment.createdAt).toLocaleString('ru-RU') },
         { key: 'updated', label: 'Обновлено', children: equipment.updatedAt ? new Date(equipment.updatedAt).toLocaleString('ru-RU') : 'Не изменялось' },
-      ]} />}
+      ]} /><EquipmentMaintenanceHistory key={id} equipmentId={id} /></>}
     {classroom && <ClassroomDetailsDrawer id={classroom} onClose={() => setClassroom(null)} />}
   </Drawer>;
 }

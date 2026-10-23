@@ -8,6 +8,7 @@ public static class EquipmentEndpoints
     public static void MapEquipmentEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/equipment").WithTags("Equipment").RequireAuthorization();
+        group.MapMaintenanceEndpoints();
         group.MapGet("/", async ([AsParameters] EquipmentListQuery query, IEquipmentService equipment, CancellationToken token) =>
         {
             var errors = query.Validate();
@@ -53,6 +54,9 @@ public static class EquipmentEndpoints
     {
         EquipmentOperationError.Validation => Results.ValidationProblem(result.Errors!),
         EquipmentOperationError.NotFound => Results.Problem(statusCode: 404, title: "Оборудование не найдено."),
+        EquipmentOperationError.MaintenanceHistory => Results.Problem(statusCode: 409,
+            title: "Нельзя удалить оборудование с историей обслуживания. Для списания установите статус “Выведено из эксплуатации”.",
+            extensions: new Dictionary<string, object?> { ["code"] = "equipment_maintenance_exists" }),
         EquipmentOperationError.Conflict => Results.Problem(statusCode: 409, title: "Операция конфликтует с текущим состоянием или связанными данными. Обновите сведения."),
         _ when created => Results.Created($"/api/equipment/{result.Value!.Id}", result.Value),
         _ => Results.Ok(result.Value)

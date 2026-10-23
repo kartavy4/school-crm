@@ -61,7 +61,7 @@ public sealed record EquipmentRequest(string? Name, string? Manufacturer, string
         => Enum.TryParse<T>(value, out var parsed) && Enum.GetName(parsed) == value ? parsed : (T)Enum.ToObject(typeof(T), -1);
 }
 
-public enum EquipmentOperationError { Validation, NotFound, Conflict }
+public enum EquipmentOperationError { Validation, NotFound, Conflict, MaintenanceHistory }
 public sealed record EquipmentOperationResult(EquipmentResponse? Value = null, EquipmentOperationError? Error = null,
     Dictionary<string, string[]>? Errors = null);
 

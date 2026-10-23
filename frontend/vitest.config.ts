@@ -7,5 +7,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
+    // Ant Design/jsdom suites are memory intensive; bound concurrency without relaxing timeouts.
+    maxWorkers: 2,
   },
 });

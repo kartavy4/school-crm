@@ -1,8 +1,8 @@
 # SchoolCRM — Project State
 
-**Версия:** 1.8
+**Версия:** 1.9
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 3.3 — Equipment Search & Filtering: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
 **Дата:** 23.10.2026
@@ -11,6 +11,8 @@
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
 
 **Stage 3.2:** Completed / Accepted — независимый статический review без блокирующих ошибок, ручная приёмка и commit подтверждены владельцем в задании 3.3. Commit `40992da`; удалённый `main` проверен через GitHub connector и совпадает.
+
+**Stage 3.3:** Completed / Accepted — независимый статический review без блокирующих ошибок, готовность и commit подтверждены владельцем в задании 3.4. GitHub main = `0cd44b5`, ahead/behind 0.
 
 ## 1. Область и история
 
@@ -674,7 +676,7 @@ scripts/smoke.mjs
 разрешения в NEXT_STEPS.md.
 
 
-## 13. Stage 3.3 — Equipment Search & Filtering, 23.10.2026
+## 13. Stage 3.3 — Equipment Search & Filtering, 23.10.2026 (исторический отчёт)
 
 **Implemented / Pending Independent Code Review.** Владелец ещё не принял Stage 3.3.
 В задании подтверждено принятие 3.2; прежние статусы ожидания в §12 и разделе публикации — история.
@@ -829,3 +831,208 @@ AGENTS.md, REQUIREMENTS.md, ARCHITECTURE.md, Domain, migrations/snapshot и lock
 Исторические строки Stage 3.2 в ARCHITECTURE не актуализировались: нового архитектурного решения нет;
 актуальный статус — этот раздел. Временные fixture containers/networks/tmpfs/credentials удалены
 после smoke; основной Compose продолжает работать.
+
+
+## 14. Stage 3.4 — Equipment Maintenance History, 23.10.2026
+
+**Implemented / Pending Independent Code Review.** Реализован только Stage 3.4; приёмку выполняет
+владелец после независимого review. Stage 3 целиком пока не принят. Stage 4.1 не начат.
+Исходное дерево чистое, ветка `main`, HEAD `0cd44b55f69b2ec3009b1da336f4a5ddae9b3efa`.
+Stage 3.3 Completed / Accepted по новому заданию: статический review без блокирующих ошибок,
+готовность и Git commit подтверждены владельцем. GitHub connector compare HEAD→main = identical,
+ahead/behind 0: commit опубликован. Прежние статусы ожидания в §13 — исходный исторический отчёт.
+
+### Domain / Application / Persistence
+
+EquipmentMaintenanceRecord: Id, EquipmentId, PerformedOn (DateOnly), Description, CreatedByUserId,
+CreatedAt (UTC DateTime). Private setters/Create, без методов update/delete и зависимостей EF/Identity.
+Проверки непустых UUID/даты, Trim, обязательное описание 1–2000; CR/LF/TAB допустимы, остальные
+controls/NUL запрещены. Нет произвольного ограничения давности, типов обслуживания/исполнителей/
+стоимости/планировщика. Existing Equipment Domain и её POST/PUT контракт сохранены.
+
+CreateMaintenanceRecordRequest принимает только nullable performedOn/description. EquipmentId
+берётся из route, author — ClaimTypes.NameIdentifier текущей Identity-сессии, CreatedAt — сервер.
+Response: id/equipmentId/performedOn/description/createdByDisplayName/createdAt. Автор регистрации
+не обозначается исполнителем; лишние поля JSON не присваиваются сущности. Identity secrets не выдаются.
+Имена авторов получаются JOIN-проекцией, без N+1; изменение DisplayName обновляет подпись.
+
+Один AppDbContext/DbSet/configuration. Аддитивная migration
+`20261023065739_EquipmentMaintenanceHistory` создаёт только EquipmentMaintenanceRecords,
+required fields, varchar(2000), date/timestamptz, check против blank Description, PK и два индекса:
+CreatedByUserId и (EquipmentId ASC, PerformedOn DESC, CreatedAt DESC, Id DESC).
+FK на Equipment и AspNetUsers — RESTRICT; cascade нет. Старые migrations не менялись,
+HasPendingModelChanges=false проверен на настоящей PostgreSQL. Existing data сохранены.
+
+### API / безопасность / удаление
+
+Только GET/POST `/api/equipment/{equipmentId}/maintenance`, без корневого Maintenance API
+и без PUT/PATCH/DELETE. Чтение всем авторизованным сотрудникам; добавление только существующая
+Admin policy, включая Admin+Teacher. Teacher/Manager/Teacher+Manager POST403, anonymous401.
+POST использует прежний CsrfValidationFilter. Проверены missing/invalid/foreign-session CSRF,
+MustChangePassword, disabled/revoked cookies/logout, no-store и Production HTTPS rejection.
+Authentication/roles/KnownProxies/Data Protection не изменены.
+
+GET возвращает `{items,page,pageSize,totalCount}`, default 1/20, page 1–1000000, size 1–100,
+PerformedOn DESC → CreatedAt DESC → Id DESC. Existence/Count/DTO JOIN/Skip/Take выполняются в БД,
+AsNoTracking/CancellationToken; сервисный список делает ровно 3 запроса независимо от размера страницы.
+Missing Equipment → 404; existing empty → 200. POST → 201 persisted DTO без ложного Location.
+UUID/поля/pagination/DateOnly JSON validation → 400; ожидаемые Equipment/author FK-гонки → 409;
+произвольные DbUpdateException остаются безопасным 500. Одна SaveChanges атомарна.
+Создание истории не меняет Status или UpdatedAt самого Equipment.
+
+Удаление Equipment с историей блокирует PostgreSQL FK. Существующий DELETE точечно различает
+этот constraint: 409 + `code=equipment_maintenance_exists`, UI объясняет использование Retired.
+И устройство, и все записи, и статус остаются неизменными; без истории DELETE по-прежнему 204.
+Другой входящий FK даёт прежний общий конфликт без ложного указания конкретной причины.
+Проверены retirement/name/classroom edits, rename/disable автора и сохранность истории.
+Users API по-прежнему защищает Admin от изменения: в тесте rename/disable автор заранее переведён
+в Teacher внутри изолированной fixture; правила Users не ослаблены.
+Параллельные append сохраняют обе записи, конкурентные create/delete не создают orphan records.
+Проверены обе детерминированные границы precheck/save и настоящий параллельный HTTP-сценарий.
+
+### React
+
+EquipmentDetailsDrawer дополнен секцией после характеристик. Ant Form Modal только Admin:
+DatePicker DD.MM.YYYY → format('YYYY-MM-DD'), без JavaScript Date для даты работы;
+TextArea с валидацией, без дополнительных полей. CreatedAt отображается в локальном поясе браузера.
+Описания — React text/pre-wrap, без HTML-интерпретации. Автор/время/дата видны всем читателям.
+Loading/empty/error/retry, server pagination/total, корректировка пустой последней страницы,
+после POST выбор страницы 1 и invalidation только maintenance конкретного Equipment.
+Старая история не выдаётся за историю другого устройства; query key включает id/page/pageSize.
+
+Переиспользованы Axios/CSRF/access error handling/private query cleanup. GET/mutation AbortSignal,
+retry:false/polling:false, sync double-submit guard, проверка identity перед success, abort при unmount.
+400/404/сеть сохраняют draft; неопределённый ответ предлагает обновить историю до повтора POST.
+Обычный 403 не завершает сессию, special password_change_required перепроверяет /me, 401 очищает cache.
+Logout/смена identity удаляют прежние формы/историю, поздний ответ не вызывает success.
+Vitest maxWorkers=2 удерживает потребление памяти Ant Design/jsdom suites в разумных пределах;
+сами таймауты не увеличивались. Зависимости/lockfiles не изменены.
+
+### Финальные фактически выполненные проверки
+
+| Команда / проверка | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| `dotnet restore backend/SchoolCRM.slnx --locked-mode` | успешно | 0 | 0 |
+| `dotnet tool restore`; EF migration generation с design-only подключением | успешно | 0 | 0 |
+| `dotnet build backend/SchoolCRM.slnx --no-restore` | 0 warnings / errors | 0 | 0 |
+| `dotnet test backend/tests/SchoolCRM.UnitTests --no-build` | 111 | 0 | 0 |
+| `node scripts/test-backend.mjs` — Release/Docker unit | 111 | 0 | 0 |
+| тот же harness — реальная disposable PostgreSQL integration | 102 | 0 | 0 |
+| Migration upgrade/repeat/snapshot/старые данные/FK/RESTRICT/check/types/index | успешно | 0 | 0 |
+| `cd frontend && npm ci` | успешно, lockfile сохранён | 0 | 0 |
+| `npm --prefix frontend run typecheck` | успешно | 0 | 0 |
+| `npm --prefix frontend test` (финальный, maxWorkers=2 в config) | 202 | 0 | 0 |
+| `npm --prefix frontend run build`; `npm --prefix frontend audit` | успешно, 0 vulnerabilities | 0 | 0 |
+| `docker compose config --quiet`; `docker compose build` | успешно | 0 | 0 |
+| прежний `auth-browser-environment.mjs` | tmpfs DB/keys, API/Caddy healthy | 0 | 0 |
+| fixture `smoke.mjs` + расширенный `smoke-equipment.mjs` | успешно, Maintenance/CRUD/search/security/OpenAPI | 0 | 0 |
+| fixture `smoke-classrooms.mjs` | успешно, полная регрессия | 0 | 0 |
+| настоящий браузер, Admin/Teacher/Manager | успешно, подробнее ниже | 0 | 0 |
+| основной Development: backup/migrate/repeat/fingerprints/health/assets | успешно | 0 | 0 |
+| `git diff --check` | успешно | 0 | 0 |
+
+Новые 15 unit, 16 PostgreSQL и 25 frontend cases добавлены к прежним наборам. Не запускался
+хостовый integration suite без DB с skipped-тестами: DB-проверка выполнена полным Docker harness.
+Первый typecheck обнаружил union Dayjs/Dayjs[] у DatePickerProps; тип сужен для одиночной даты.
+Первый новый UI-прогон: 14/25 passed, 11 failed из-за одинакового synthetic title id Ant Design
+у вложенных Drawer/Modal в Vitest; исправлены тестовые selectors, production accessibility не менялась.
+Следующий новый набор 25/25. Первые два полных default-parallel frontend прогона: 195 passed /7
+5-секундных timeouts в прежних и новых тяжёлых suites. Полный bounded run202/202;
+maxWorkers=2 закреплён, затем обычный npm test202/202. Таймауты не ослаблены. Первые backend build
+warnings EF1002 касались фиксированных SQL identifiers только в constraint tests; явные allowlist
+SQL variables устранили warnings. Финальный build/harness — 0 warnings, все passed.
+Первоначальные неуспешные попытки не считаются Passed. Прежние fsevents install-scripts и
+Vite chunk warnings сохранены: JS 1384.32kB / gzip 435.27kB; новых зависимостей нет.
+
+Browser smoke через Caddy и реальную fixture PostgreSQL: Admin+Teacher login, создание принтера,
+пустая история, обязательные поля, запись 23.10.2026 и историческая 01.02.2020, порядок/автор/время/
+plain HTML/переносы, reload, DELETE409 с объяснением, Retired и сохранность обеих записей.
+Teacher/Manager читают те же записи без кнопки добавления; переключение на другое устройство
+показывает независимую историю. Manager reload сохраняет сессию; logout/reload возвращают login.
+320×760 и 1280×800: история/форма доступны, document.scrollWidth=clientWidth, прокрутка внутри Drawer.
+0 browser error logs. Финальный CSS с min-height32 кнопок перепроверен на обоих размерах.
+Скриншоты сохранены вне Git в каталоге визуализаций чата. Известные вымышленные пароли fixture
+и полные браузерные описания работ отсутствуют в API logs. POST403 Teacher+Manager дополнительно
+проверен реальным HTTP и integration/component tests.
+
+Временные контейнеры/сети/tmpfs/credentials fixture удалены после проверок. Browser tab закрыт,
+viewport override сброшен. Основное Development окружение продолжает работать.
+
+### Основной Development
+
+Проверены ровно четыре прежние migrations. API кратковременно остановлен; DB container не
+останавливался и не пересоздавался. Создан `pg_dump -Fc`:
+`~/.local/share/schoolcrm/backups/20261023-121815-before-maintenance-_w_p99n5/schoolcrm.dump`
+(каталог 0700, файл 0600), проверен `pg_restore --list`. Backup/fingerprints/CLI logs вне Git;
+содержимое пользователей, хеши паролей и секреты не выводились в инструменты или отчёт.
+
+`docker compose run --rm --no-deps schoolcrm-api --migrate-database` выполнен дважды. После
+каждого запуска count + отсортированный JSONB fingerprint всех семи Identity-таблиц, Classrooms
+и Equipment совпали с исходными. Старые migration rows сохранены; добавилась только новая.
+Новая история пуста: вымышленные записи в основной БД не создавались. Database/Data Protection
+volumes сохранены, ID контейнера PostgreSQL тот же. `up -d --no-deps --wait` обновил только API/Caddy.
+Три основных сервиса healthy, основной smoke прошёл. SHA256 отдаваемых JS/CSS совпадают с dist.
+Основной адрес: http://localhost:8080/equipment — обновить ранее открытую вкладку.
+
+### Ограничения / следующее действие
+
+Независимый Code Review и ручная приёмка Stage 3.4, рабочая identity владельца, Production TLS/
+сертификаты/firewall/школьная сеть, representative load и полный restore Development backup —
+**Not Verified**. pg_restore --list не заменяет проверку восстановления. Нагрузочный benchmark
+не выполнялся; SQL projection/index/ограниченная страница проверены. Offset-страницы не являются
+snapshot при concurrent inserts. История append-only только через поддерживаемый API; отдельного
+механизма исправления ошибочной записи нет. DisplayName автора текущий, immutable name snapshot нет.
+Потерянный ответ POST не даёт exactly-once: обновить историю перед ручным повтором; abort не
+гарантирует отмену уже принятой сервером операции. Старое last-write-wins Equipment сохранено.
+Следующее действие — независимый review и checklist README. Stage 4.1 IT Tickets только следующий
+план ROADMAP, не разрешён автоматически и не начат. Commit/push выполняет владелец после review.
+
+### Файлы / Git
+
+Ветка main, исходный и итоговый HEAD `0cd44b55f69b2ec3009b1da336f4a5ddae9b3efa`.
+Итоговый status: 22 modified + 15 untracked, без staged changes.
+Индекс не менялся; все изменения ниже относятся только к 3.4. Commit/push/reset/clean не выполнялись.
+AGENTS.md/REQUIREMENTS.md, прежние migrations и lockfiles не менялись. Предлагаемый commit:
+`feat: add equipment maintenance history`.
+
+Полный список изменённых/новых файлов (37):
+
+```text
+ARCHITECTURE.md
+CHATGPT_HANDOFF.md
+NEXT_STEPS.md
+PROJECT_STATE.md
+README.md
+ROADMAP.md
+backend/src/SchoolCRM.Api/Equipment/EquipmentEndpoints.cs
+backend/src/SchoolCRM.Api/Equipment/MaintenanceEndpoints.cs
+backend/src/SchoolCRM.Application/Equipment/EquipmentContracts.cs
+backend/src/SchoolCRM.Application/Equipment/MaintenanceContracts.cs
+backend/src/SchoolCRM.Domain/Equipment/EquipmentMaintenanceRecord.cs
+backend/src/SchoolCRM.Infrastructure/DependencyInjection.cs
+backend/src/SchoolCRM.Infrastructure/Equipment/EquipmentService.cs
+backend/src/SchoolCRM.Infrastructure/Equipment/MaintenanceService.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/AppDbContext.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/EquipmentMaintenanceRecordConfiguration.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261023065739_EquipmentMaintenanceHistory.Designer.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261023065739_EquipmentMaintenanceHistory.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+backend/tests/SchoolCRM.IntegrationTests/MaintenanceEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/UserManagementEndpointTests.cs
+backend/tests/SchoolCRM.UnitTests/MaintenanceRecordTests.cs
+frontend/src/features/equipment/api/equipment.ts
+frontend/src/features/equipment/api/errors.ts
+frontend/src/features/equipment/api/maintenance.test.ts
+frontend/src/features/equipment/components/EquipmentDetailsDrawer.tsx
+frontend/src/features/equipment/components/EquipmentMaintenanceHistory.tsx
+frontend/src/features/equipment/components/Maintenance.test.tsx
+frontend/src/features/equipment/components/MaintenanceFormDialog.tsx
+frontend/src/features/equipment/hooks/useEquipment.ts
+frontend/src/features/equipment/hooks/useMaintenance.ts
+frontend/src/features/equipment/maintenanceTypes.ts
+frontend/src/styles.css
+frontend/src/test/equipmentServer.ts
+frontend/vitest.config.ts
+scripts/smoke-equipment.mjs
+scripts/smoke.mjs
+```

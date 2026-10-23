@@ -38,6 +38,7 @@ await request('/api/auth/me', 401);
 await request('/api/users', 401);
 await request('/api/classrooms', 401);
 await request('/api/equipment', 401);
+await request('/api/equipment/00000000-0000-0000-0000-000000000001/maintenance', 401);
 await request('/api/auth/login', 400, {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ userName: 'smoke-test', password: 'unused' }),

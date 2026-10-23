@@ -14,11 +14,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Classroom> Classrooms => Set<Classroom>();
 
+    public DbSet<Domain.Equipment.EquipmentMaintenanceRecord> EquipmentMaintenanceRecords => Set<Domain.Equipment.EquipmentMaintenanceRecord>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.ApplyConfiguration(new ClassroomConfiguration());
         builder.ApplyConfiguration(new EquipmentConfiguration());
+        builder.ApplyConfiguration(new EquipmentMaintenanceRecordConfiguration());
 
         builder.Entity<ApplicationUser>(user =>
         {

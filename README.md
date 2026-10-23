@@ -9,7 +9,8 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 2.3.2:** Completed / Accepted — подтверждено владельцем после независимого review и ручной проверки.
 **Stage 3.1:** Completed / Accepted — подтверждено владельцем в задании 3.2.
 **Stage 3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.3.
-**Текущий этап:** Stage 3.3 — Equipment Search & Filtering: Implemented / Pending Independent Code Review.
+**Stage 3.3:** Completed / Accepted — подтверждено владельцем в задании 3.4; commit `0cd44b5` опубликован.
+**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review.
 
 ## Реализовано
 
@@ -30,6 +31,7 @@ SchoolCRM — локальная система для IT-заявок, учёт
   disable/enable/reset и безопасное одноразовое отображение временного пароля.
 - Реестр `/classrooms`: список/поиск/пагинация/карточка для сотрудников, создание/редактирование для Admin.
 - Реестр `/equipment`: все согласованные поля, 8 типов/4 статуса, nullable кабинет, поиск по шести характеристикам, комбинированные фильтры/сортировка/пагинация/карточка; create/edit/delete только Admin.
+- История обслуживания в карточке Equipment: дата работ, описание, автор; чтение сотрудникам, добавление Admin; запрет удаления устройства с историей.
 - Docker Compose: PostgreSQL, API, Caddy; наружу опубликован только localhost-порт Caddy.
 
 Заявки, поручения и Dashboard со статистикой не реализованы.
@@ -79,7 +81,7 @@ Production; переключение сделано явно только в л�
 docker compose run --rm --no-deps schoolcrm-api --migrate-database
 ```
 
-Команда применяет миграции Identity, Classrooms и Equipment в настроенной БД; она не создаёт администратора.
+Команда применяет миграции Identity, Classrooms, Equipment и EquipmentMaintenanceHistory в настроенной БД; она не создаёт администратора.
 Миграция 20261021052133_UserManagement добавляет IsActive=true, MustChangePassword=false,
 CreatedAt и UpdatedAt, сохраняя пользователей, пароли и роли. CreatedAt прежних пользователей
 равен времени миграции: прежняя схема не хранила эту дату. Применяйте миграции до запуска нового API.
@@ -776,6 +778,130 @@ node scripts/smoke.mjs
 6. Передать исходники на независимый review и принять результат либо вернуть замечания.
    Stage 3.4 Equipment Maintenance History не начинать автоматически.
 
-Stage 3.3 ожидает независимого review и принятия владельцем. Production TLS/certificates/firewall/
-школьная сеть, representative load и полный restore backup — Not Verified. Commit/push выполняет
-владелец после review: `feat: add equipment search and filtering`.
+Stage 3.3 принят владельцем в задании 3.4; независимый статический review без блокирующих ошибок
+и commit подтверждены. GitHub main совпадает с `0cd44b5`. Проверки выше — исторические результаты 3.3.
+
+
+## История обслуживания — Stage 3.4
+
+**Implemented / Pending Independent Code Review.** Откройте [оборудование](http://localhost:8080/equipment),
+затем «Сведения». Под характеристиками находится «История обслуживания». Чтение доступно
+Admin, Teacher и Manager после обязательной смены временного пароля. Без сессии доступ закрыт.
+
+1. Admin нажимает «Добавить запись об обслуживании».
+2. Заполняет обязательные «Дата обслуживания» и «Выполненные работы».
+   DatePicker отображает DD.MM.YYYY, отправляет YYYY-MM-DD без преобразования часового пояса.
+   Разрешены прошедшие даты. Описание: Trim, 1–2000 символов, обычные переносы строк/TAB,
+   без NUL и остальных управляющих символов. HTML отображается обычным текстом.
+3. «Сохранить» получает свежий CSRF и создаёт запись. Автор определяется сервером по сессии,
+   время регистрации — UTC; поля автора/исполнителя/статуса оборудования в форме отсутствуют.
+4. После успеха история обновляется на первой странице. Порядок: дата работ DESC, время
+   регистрации DESC, UUID DESC; серверная пагинация по 20, максимум 100. Добавленная задним
+   числом работа может находиться на последующих страницах согласно сортировке.
+5. Teacher/Manager видят записи, даты и автора без кнопки добавления. Автор означает внесшего
+   запись, а не фактического исполнителя. При переименовании пользователя подпись изменится.
+
+История неизменяема через API: нет редактирования или удаления. Для оборудования с хотя бы
+одной записью DELETE возвращает 409, устройство и история сохраняются. При списании измените
+статус на «Выведено из эксплуатации» (Retired). Оборудование без истории по-прежнему можно удалить.
+Добавление обслуживания само по себе не меняет Status/UpdatedAt устройства.
+
+Ошибка 400 сохраняет форму и предлагает проверить поля; 404 означает исчезновение оборудования.
+При потере ответа результат неизвестен: нажмите «Обновить историю» и проверьте записи перед
+повторным сохранением. POST не повторяется автоматически; двойной submit блокируется.
+Обычный 403 сохраняет сессию, 401 возвращает вход. Logout/смена identity убирают прежнюю историю.
+
+| Endpoint | Доступ / контракт |
+|---|---|
+| GET /api/equipment/{equipmentId}/maintenance | Сотрудник; page=1/pageSize=20; `{items,page,pageSize,totalCount}` |
+| POST /api/equipment/{equipmentId}/maintenance | Admin + свежий CSRF; `{performedOn,description}` → 201 DTO без Location |
+
+Response: `{id,equipmentId,performedOn,description,createdByDisplayName,createdAt}`. EquipmentId
+только из route; author/time не принимаются. Несуществующее устройство — 404; существующее
+с пустой историей — 200. Пределы page 1–1000000, pageSize 1–100. FK-гонка INSERT — 409,
+прочие внутренние ошибки — безопасный 500. No-store/Production HTTPS/MustChangePassword сохранены.
+Equipment POST/PUT и поиск не менялись. Offset pagination не обеспечивает snapshot при
+конкурентном добавлении; автоматического polling нет.
+
+### Безопасное обновление схемы
+
+Миграция `20261023065739_EquipmentMaintenanceHistory` аддитивно создаёт только таблицу истории,
+required/check/max length, date/timestamptz, два индекса и FK Equipment/AspNetUsers с RESTRICT.
+Старые миграции/Identity/Classrooms/Equipment не пересоздаются. В основном Development она уже
+применена явно дважды с backup и неизменностью девяти прежних таблиц — PROJECT_STATE §14.
+Для другого существующего окружения:
+
+```bash
+docker compose config --quiet
+docker compose build
+# Проверьте четыре прежние migrations; остановите API для согласованного снимка.
+docker compose stop schoolcrm-api
+# Создайте защищённый pg_dump -Fc вне Git (0700 каталог / 0600 файл),
+# проверьте pg_restore --list; сохраните агрегированные отпечатки 9 старых таблиц.
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
+# Проверьте сохранность старых данных и наличие только новой migration.
+docker compose up -d --no-deps --wait schoolcrm-api schoolcrm-web
+node scripts/smoke.mjs
+```
+
+БД/volumes не удалять, PostgreSQL не пересоздавать. Автоматической миграции на startup нет.
+Readiness проверяет соединение, а не версию схемы. Полное восстановление Development backup
+этой итерацией не проверялось; архив проверен `pg_restore --list`.
+
+### Проверки и приёмка 3.4
+
+```bash
+dotnet restore backend/SchoolCRM.slnx --locked-mode
+dotnet build backend/SchoolCRM.slnx --no-restore
+dotnet test backend/tests/SchoolCRM.UnitTests --no-build
+node scripts/test-backend.mjs
+cd frontend
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm audit
+```
+
+Финальный результат: **111 unit + 102 настоящих PostgreSQL integration + 202 frontend passed**,
+0 failed/skipped. Vitest ограничен двумя workers для тяжёлых Ant Design/jsdom suites;
+таймауты не увеличены. Прежние fsevents/крупный Vite chunk warnings остаются (JS ~1384 kB).
+Compose config/build/health, HTTP и настоящий browser smoke прошли. Backend tests покрывают
+migration upgrade/repeat/snapshot, FK/RESTRICT/check/types/index, авторство, RBAC/CSRF/session,
+пагинацию/сортировку/SQL, конкурентные append/delete и сохранность истории.
+
+Для HTTP/browser используйте только прежнюю disposable fixture (не основную БД):
+
+```bash
+node scripts/auth-browser-environment.mjs
+# Во втором терминале, с напечатанным абсолютным путём credentials.json:
+SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs
+SCHOOLCRM_URL=http://localhost:18080 \
+SCHOOLCRM_TEST_CREDENTIALS='<абсолютный-путь-fixture/credentials.json>' \
+node scripts/smoke-equipment.mjs
+```
+
+Smoke расширен обслуживанием; создаёт вымышленные записи только в fixture, оставляет
+`maintenance-browser-state.json` с ID устройства и прежний `equipment-browser-credentials.json`
+с тестовыми ролями (0600, вне Git). Общий auth rate limiter сохранён; после частых smoke
+дождитесь следующего минутного окна при 429. Ctrl+C удаляет только временное окружение.
+
+Checklist владельца:
+
+1. В disposable fixture войти Admin, создать вымышленное устройство, открыть пустую историю.
+2. Проверить обязательные дату/описание; добавить сегодняшнюю и прошедшую работу, переносы строк,
+   HTML как текст, автора/время, порядок, страницы и сохранение после reload.
+3. Открыть другое устройство: истории независимы. Проверить обновление после сохранения,
+   ошибки/retry, отсутствие двойного submit; при неопределённом ответе сначала обновить историю.
+4. Удаление устройства с историей — понятная ошибка, прежний статус и записи сохранены.
+   Изменить статус на Retired; история остаётся. Устройство без истории удаляется.
+5. Teacher и Manager: чтение/автор/даты доступны, кнопки добавления и форма отсутствуют.
+   Проверить logout/reload/смену identity и обязательную смену временного пароля.
+6. Проверить 320×760 и 1280×800, прежние Equipment Search/CRUD, Classrooms и Users.
+7. Передать исходники на независимый Code Review, принять либо вернуть конкретные замечания.
+
+Не проверены: независимый review/приёмка 3.4, вход рабочей identity владельца, Production TLS/
+сертификаты/firewall/школьная сеть, representative load и полный restore Development backup.
+Stage 4.1 IT Tickets не начат. Commit/push выполняет владелец после review:
+`feat: add equipment maintenance history`.

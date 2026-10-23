@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 3.3 — Equipment Search & Filtering (Implemented / Pending Independent Code Review)
+**Текущий этап:** 3.4 — Equipment Maintenance History (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -238,7 +238,7 @@ Stage 3.1 отдельно разрешён заданием
 
 ## 6. Этап 3 — Equipment & Classrooms
 
-**Статус:** In Progress — 3.1/3.2 Completed / Accepted; 3.3 Implemented / Pending Independent Code Review; Stage 3 целиком не завершён
+**Статус:** In Progress — 3.1/3.2/3.3 Completed / Accepted; 3.4 Implemented / Pending Independent Code Review; Stage 3 целиком не принят
 
 ### Цель
 
@@ -278,10 +278,10 @@ remote main. История реализации и исходных прове�
 
 ### Итерация 3.3 — Поиск
 
-**Implemented / Pending Independent Code Review — 23.10.2026.** 96 unit / 86 PostgreSQL integration /
-177 frontend passed, 0 failed/skipped; builds/audit/Compose/HTTP/browser smoke прошли.
-Основной localhost обновлён без миграции и изменения данных. Приёмка владельцем ожидается;
-решения, проверки и ограничения — PROJECT_STATE §13.
+**Completed / Accepted.** В задании 3.4 владелец подтвердил независимый статический Code Review
+без блокирующих ошибок, готовность этапа и commit `0cd44b5`. GitHub connector подтвердил
+remote main identical, ahead/behind 0. Исходные проверки 3.3: 96 unit / 86 PostgreSQL integration /
+177 frontend passed. История — PROJECT_STATE §13; актуальный результат — §14.
 
 - [x] Поиск по названию.
 - [x] Поиск по производителю.
@@ -297,11 +297,16 @@ remote main. История реализации и исходных прове�
 
 ### Итерация 3.4 — История обслуживания
 
-- [ ] Создать EquipmentMaintenanceRecord.
-- [ ] Добавить записи об обслуживании.
-- [ ] Отображать историю в карточке.
-- [ ] Ограничить права на изменение.
-- [ ] Добавить тесты.
+**Implemented / Pending Independent Code Review — 23.10.2026.** 111 unit / 102 PostgreSQL integration /
+202 frontend passed, 0 failed/skipped в финальных прогонах. Backend/frontend builds, audit,
+Compose/HTTP/browser smoke, сохранность данных и явная Development migration проверены.
+Независимый review и подтверждение владельца ожидаются; Stage 3 целиком не принят.
+
+- [x] Создать EquipmentMaintenanceRecord.
+- [x] Добавить записи об обслуживании (Admin, CSRF, серверное авторство/UTC).
+- [x] Отображать историю в карточке (DateOnly, автор, серверная пагинация).
+- [x] Ограничить права на изменение (append-only, только GET/POST; RESTRICT/DELETE409).
+- [x] Добавить тесты.
 
 ### Критерии завершения
 

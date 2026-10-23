@@ -277,6 +277,42 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolCRM.Domain.Equipment.EquipmentMaintenanceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("EquipmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("PerformedOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("EquipmentId", "PerformedOn", "CreatedAt", "Id")
+                        .IsDescending(false, true, true, true);
+
+                    b.ToTable("EquipmentMaintenanceRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EquipmentMaintenanceRecords_Description_NotBlank", "\"Description\" ~ '[^[:space:]]'");
+                        });
+                });
+
             modelBuilder.Entity("SchoolCRM.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -426,6 +462,23 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ClassroomId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_Equipment_Classrooms_ClassroomId");
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Equipment.EquipmentMaintenanceRecord", b =>
+                {
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_EquipmentMaintenanceRecords_AspNetUsers_CreatedByUserId");
+
+                    b.HasOne("SchoolCRM.Domain.Equipment.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_EquipmentMaintenanceRecords_Equipment_EquipmentId");
                 });
 #pragma warning restore 612, 618
         }

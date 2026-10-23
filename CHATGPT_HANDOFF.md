@@ -3,9 +3,9 @@
 **Последнее обновление:** 23.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 3.2 — Equipment Management (review и ручная приёмка подтверждены владельцем в задании 3.3)
-**Текущий этап:** Stage 3.3 — Equipment Search & Filtering: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 3.3 и ручная приёмка владельцем
+**Последний принятый этап:** Stage 3.3 — Equipment Search & Filtering (Completed / Accepted по заданию 3.4)
+**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 3.4 и ручная приёмка владельцем
 
 ---
 
@@ -891,3 +891,80 @@ Git main/HEAD 40992da не изменён; 18 modified + 4 untracked, staging/co
 Следующее действие — независимый review и принятие владельцем; затем его commit/push
 `feat: add equipment search and filtering`. Следующий план — Stage 3.4 Equipment Maintenance History,
 не начат и не разрешён автоматически. Stage 3 целиком не завершён.
+
+
+## 21. Stage 3.3 принят; Stage 3.4 реализован — 23.10.2026
+
+Stage 3.3 — **Completed / Accepted**. В задании 3.4 владелец подтвердил независимый статический
+Code Review без блокирующих ошибок, готовность и Git commit. Исходный чистый main/HEAD —
+`0cd44b55f69b2ec3009b1da336f4a5ddae9b3efa` (`feat: add equipment search and filtering`).
+Локальный origin/main совпадал; GitHub connector compare HEAD→main подтвердил identical,
+ahead/behind0: commit опубликован. Предыдущие статусы ожидания §20 сохранены как история.
+
+Stage 3.4 — **Implemented / Pending Independent Code Review**. Только Equipment Maintenance,
+без Tickets/Tasks/новых ролей/зависимостей. Domain Equipment не переписан. EquipmentMaintenanceRecord:
+Guid Id/EquipmentId/CreatedByUserId, DateOnly PerformedOn, Description(Trim,1–2000, multiline,
+без NUL/недопустимых controls), серверный UTC CreatedAt. Private setters/Create, append-only API.
+Request только performedOn/description; id устройства из route, author из текущей Identity-сессии.
+Response содержит автора DisplayName через JOIN без N+1, без Identity secrets. Автор — внесший
+запись, не исполнитель; имя может обновиться после переименования пользователя.
+
+Один AppDbContext. Аддитивная migration20261023065739_EquipmentMaintenanceHistory добавляет
+только таблицу, date/timestamptz/required/varchar/check, FK Equipment и AspNetUsers с RESTRICT,
+индексы author и EquipmentId/PerformedOn DESC/CreatedAt DESC/Id DESC. Старые migrations сохранены.
+GET/POST /api/equipment/{equipmentId}/maintenance, никаких PUT/PATCH/DELETE истории.
+GET для Admin/Teacher/Manager; POST только прежняя Admin policy+CsrfValidationFilter.
+Teacher+Manager без Admin получает 403, Admin+Teacher может создавать. Anonymous401,
+MustChangePassword403, disabled/revoked/logout cookies отклоняются. No-store/Production HTTPS
+и existing auth/KnownProxies/Data Protection сохранены.
+
+Server pagination default1/20,max100, стабильный тройной DESC, AsNoTracking/Count/DTO JOIN/Skip/Take
+и CancellationToken. Missing Equipment404, empty history200, invalid400, конкретные FK races409,
+остальные database failures безопасный 500. Одна SaveChanges; Equipment Status/UpdatedAt не меняются.
+Equipment с историей нельзя физически удалить: PostgreSQL FK запрещает, DELETE возвращает 409
+с code equipment_maintenance_exists и сообщением о Retired. Без истории DELETE204 сохранён.
+Retired/name/classroom edits/author rename-disable сохраняют записи. Существующие Users API
+по-прежнему защищают Admin; запрет не ослаблялся. Параллельные append и create/delete consistency
+проверены настоящей PostgreSQL, включая обе границы precheck/save.
+
+React EquipmentDetailsDrawer: секция истории и Admin-only Ant Form Modal(DatePicker/TextArea),
+read-only Teacher/Manager; дата DD.MM.YYYY→YYYY-MM-DD без UTC-конверсии, author/time/plain text/
+переносы. Loading/empty/error/retry/server pages, отдельные id/page/pageSize query keys,
+invalidate только историю устройства, после POST page1. Existing Axios/fresh CSRF/cache cleanup/
+abort/current identity checks, sync submit guard/retry:false, ввод сохраняется при ошибках.
+Unknown POST outcome предлагает обновить историю перед ручным повтором.
+
+Финальные проверки: **111 unit + 102 настоящих PostgreSQL integration + 202 frontend passed**,
+0 failed/skipped. Locked restore/build(0 warnings/errors), migration generation/upgrade/repeat/
+snapshot/сохранность всех старых данных/check/types/index/FK/RESTRICT, npm ci/typecheck/build/
+audit(0 vulnerabilities), Compose config/build/health — Passed. Первые два полных frontend
+parallel прогона имели 7 timeouts каждый; bounded202/202, maxWorkers=2 закреплён без увеличения
+таймаутов, обычный npm test202/202. Первые type/selector failures и исправления — PROJECT_STATE §14.
+Зависимости/lockfiles не менялись; Vite chunk1384kB и fsevents warning остаются.
+
+Disposable fixture переиспользована: общий/equipment+maintenance/classrooms HTTP smoke прошли.
+Настоящий browser/Caddy: Admin+Teacher create printer/empty/required fields/today+past append/
+sort/author/plain HTML/reload/DELETE409/Retired; Teacher/Manager читают без add, independent devices,
+Manager reload и logout/reload. История/форма 320×760 и 1280×800 без page overflow,0 browser errors.
+Временные DB/keys — tmpfs, данные вымышленные, screenshots вне Git. Fixture containers/networks/
+credentials удалены; browser tab закрыт и viewport сброшен. Известные вымышленные пароли
+и полные browser descriptions отсутствуют в API logs.
+
+Основной localhost:8080 обновлён: backup вне Git
+`~/.local/share/schoolcrm/backups/20261023-121815-before-maintenance-_w_p99n5/schoolcrm.dump`,
+0700/0600 и pg_restore --list. Явный --migrate-database дважды; fingerprints всех семи Identity-таблиц,
+Classrooms и Equipment совпали после каждого запуска. Старая история migrations сохранена;
+добавилась только Maintenance. В основной БД история пуста, вымышленные записи не создавались,
+рабочие пользователи/данные/пароли не менялись. PostgreSQL container/volumes/Data Protection сохранены.
+API/Caddy healthy, main HTTP smoke passed, SHA256 JS/CSS совпадают с dist.
+
+Not Verified: review/ручная приёмка 3.4, рабочая identity владельца, Production TLS/certificates/
+firewall/сеть, representative load и полный restore Development backup. Append-only только через
+API, corrections API нет; авторское имя текущее, offset не snapshot, потеря ответа POST не даёт
+exactly-once, abort не отменяет уже принятое действие; старое Equipment last-write-wins сохранено.
+
+Git main/HEAD `0cd44b5` не изменён; итоговый status 22 modified + 15 untracked, index/commit/push/reset/clean не выполнялись. AGENTS/REQUIREMENTS,
+прежние migrations и lockfiles сохранены. Полный список файлов/проверок — PROJECT_STATE §14,
+контракты/setup/manual checklist — README. Предлагаемый commit владельцу после review:
+`feat: add equipment maintenance history`. Stage 3 целиком ещё не принят. Следующий план —
+**Stage 4.1 IT Tickets**, не начат и требует отдельного решения владельца.

@@ -156,6 +156,11 @@ public sealed class EquipmentService(AppDbContext db) : IEquipmentService
             return new();
         }
         catch (DbUpdateConcurrencyException) { return new(Error: EquipmentOperationError.Conflict); }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: EquipmentMaintenanceRecordConfiguration.EquipmentForeignKey })
+        {
+            return new(Error: EquipmentOperationError.MaintenanceHistory);
+        }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
             // Only deletion of this Equipment is pending; referencing data prevents physical removal.

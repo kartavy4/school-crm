@@ -265,15 +265,44 @@ IP-адрес необязательный, поскольку некоторы�
 
 Для связанных с историей устройств предпочтительно использовать вывод из эксплуатации, а не физическое удаление записи.
 
-Реализовано на Stage 3.2: Equipment с nullable ClassroomId (резерв/переносная техника),
-один AppDbContext, FK на существующие Classrooms с ON DELETE RESTRICT. Тип/статус — закрытые
-Domain enums; API передаёт канонические строковые имена, EF хранит строки, PostgreSQL checks
-отклоняют неизвестные значения. IP optional IPv4/IPv6 нормализуется IPAddress.ToString (IPv4 — без ведущих нулей), MAC
-optional ':'/'-' сохраняется uppercase с ':'. Пределы — в Equipment Domain и EF Configuration.
-Реестр использует серверную пагинацию и фиксированный CreatedAt→Id; поиск — будущая 3.3.
-DELETE удаляет ошибочную запись; входящие FK должны блокировать удаление. Maintenance/Tickets
-пока не реализованы. Одновременное редактирование, как Classrooms, использует last-write-wins;
-версия записи не добавлена. 409 покрывает подтверждённые конфликты удаления/связей/исчезновения.
+Реализовано на Stage 3.2–3.4: Equipment с nullable ClassroomId, один AppDbContext,
+FK на Classrooms с ON DELETE RESTRICT. Domain enums хранятся каноническими строками с DB checks;
+IP optional IPv4/IPv6 и MAC нормализуются Domain. Stage 3.3 добавляет серверный ILIKE-поиск,
+AND-фильтры и allowlist сортировки, NULL last и Id tie-breaker. Контракты Equipment POST/PUT
+сохранены. Одновременное редактирование Equipment/Classrooms использует last-write-wins.
+
+EquipmentMaintenanceRecord реализован как append-only история через API. Поля: Id/EquipmentId
+(Guid), PerformedOn (DateOnly), Description (Trim, 1–2000, CR/LF/TAB разрешены, остальные controls
+запрещены), CreatedByUserId (Guid), CreatedAt (UTC DateTime). Domain не зависит от Identity/EF.
+CreatedByUserId — автор регистрации, а не исполнитель; API получает его из текущей Identity-сессии.
+Request содержит только performedOn/description, EquipmentId берётся из route; время задаёт сервер.
+Response содержит id/equipmentId/performedOn/description/createdByDisplayName/createdAt, без Identity secrets.
+Текущее DisplayName проецируется JOIN с AspNetUsers: переименование автора обновит подпись в UI.
+
+Аддитивная миграция 20261023065739_EquipmentMaintenanceHistory создаёт только новую таблицу:
+PerformedOn=date, CreatedAt=timestamptz, required/max length/check непустого описания,
+FK Equipment и AspNetUsers с RESTRICT, индексы CreatedByUserId и
+(EquipmentId ASC, PerformedOn DESC, CreatedAt DESC, Id DESC). Cascade Delete нет.
+Физическое удаление Equipment с историей блокируется PostgreSQL и возвращает 409 с code
+`equipment_maintenance_exists`. Для списания используется Retired; устройство без истории
+по-прежнему можно удалить. Остальные входящие FK дают прежний общий конфликт.
+
+GET/POST /api/equipment/{equipmentId}/maintenance: чтение для авторизованных сотрудников,
+создание только Admin + существующий CsrfValidationFilter. PUT/PATCH/DELETE истории отсутствуют.
+GET: default page=1/pageSize=20, пределы page 1–1000000 / size 1–100; порядок
+PerformedOn DESC → CreatedAt DESC → Id DESC, AsNoTracking, Count/DTO JOIN/Skip/Take в БД.
+Отсутствие Equipment даёт 404, пустая история — 200 с items=[]; ошибки валидации — 400,
+конкретные FK-гонки при INSERT — 409, остальные ошибки не маскируются. Одна SaveChanges атомарна;
+создание истории не меняет Status/UpdatedAt Equipment. No-store/Production HTTPS/
+MustChangePassword и проверка cookies наследуются от существующего API.
+
+React добавляет секцию в EquipmentDetailsDrawer и отдельную Ant Form Modal с DatePicker.
+Дата работ передаётся YYYY-MM-DD через format(), без JavaScript Date/UTC-конверсии;
+CreatedAt отображается в часовом поясе браузера. Query key содержит EquipmentId/page/pageSize,
+после POST инвалидируется только история данного устройства и выбирается первая страница.
+Обычный текст/переносы строк, loading/empty/error/retry, read-only Teacher/Manager, прежние
+identity/CSRF/cache cleanup/abort и synchronous submit guard сохранены. Polling/retry POST нет.
+Offset-страницы не являются snapshot при конкурентном добавлении записей.
 
 
 ### 6.3. Tickets
@@ -716,7 +745,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage 3.2 — Equipment Management (Implemented / Pending Independent Code Review, 22.10.2026). Stage 3.1 принят владельцем в задании 3.2. Основной архитектурный подход сохранён.
+Текущий этап: Stage 3.4 — Equipment Maintenance History (Implemented / Pending Independent Code Review, 23.10.2026). Stage 3.3 принят владельцем в задании 3.4. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 

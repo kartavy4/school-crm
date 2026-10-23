@@ -13,7 +13,7 @@ export const equipmentKeys = {
   detail: (id: string) => ['equipment', 'detail', id] as const,
 };
 
-function useAccessError() {
+export function useEquipmentAccessError() {
   const client = useQueryClient();
   return useCallback(async (error: unknown) => {
     if (!(error instanceof EquipmentApiError)) return;
@@ -27,7 +27,7 @@ function useAccessError() {
 export function useEquipmentList(params: EquipmentListQuery) {
   const query = useQuery({ queryKey: equipmentKeys.list(params), queryFn: ({ signal }) => listEquipment(params, signal),
     retry: false, refetchInterval: false, gcTime: 0 });
-  const accessError = useAccessError();
+  const accessError = useEquipmentAccessError();
   useEffect(() => { if (query.error) void accessError(query.error); }, [query.error, accessError]);
   return query;
 }
@@ -35,14 +35,14 @@ export function useEquipmentList(params: EquipmentListQuery) {
 export function useEquipment(id: string) {
   const query = useQuery({ queryKey: equipmentKeys.detail(id), queryFn: ({ signal }) => getEquipment(id, signal),
     retry: false, staleTime: 0, refetchOnMount: 'always', refetchInterval: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: 0 });
-  const accessError = useAccessError();
+  const accessError = useEquipmentAccessError();
   useEffect(() => { if (query.error) void accessError(query.error); }, [query.error, accessError]);
   return query;
 }
 
 export function useEquipmentOperation(onSuccess: () => void) {
   const client = useQueryClient();
-  const accessError = useAccessError();
+  const accessError = useEquipmentAccessError();
   const identity = useRef(client.getQueryData<CurrentUser | null>(currentUserKey)?.id);
   const controller = useRef<AbortController | null>(null);
   const active = useRef(false);

@@ -82,3 +82,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
   .equipment-filters { grid-template-columns: minmax(0, 1fr); }
   .equipment-filter-reset { width: 100%; }
 }
+.maintenance-history { min-width: 0; overflow-wrap: anywhere; }
+.maintenance-actions { margin-bottom: 16px; }
+.maintenance-actions, .maintenance-actions .ant-space-item { max-width: 100%; }
+.maintenance-actions .ant-btn { max-width: 100%; min-height: 32px; height: auto; white-space: normal; }
+.maintenance-records { list-style: none; padding: 0; margin: 16px 0; }
+.maintenance-records li { padding: 16px 0; border-bottom: 1px solid #f0f0f0; }
+.maintenance-description { white-space: pre-wrap; margin-top: 8px; overflow-wrap: anywhere; }
+.maintenance-date { width: 100%; }
