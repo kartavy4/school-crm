@@ -1,11 +1,11 @@
 # SchoolCRM — ChatGPT Handoff
 
-**Последнее обновление:** 23.10.2026
+**Последнее обновление:** 24.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 3.3 — Equipment Search & Filtering (Completed / Accepted по заданию 3.4)
-**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 3.4 и ручная приёмка владельцем
+**Последний принятый этап:** Stage 3.4 — Equipment Maintenance History (Completed / Accepted по заданию 4.1)
+**Текущий этап:** Stage 4.1 — IT Tickets: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 4.1 и ручная приёмка владельцем
 
 ---
 
@@ -968,3 +968,71 @@ Git main/HEAD `0cd44b5` не изменён; итоговый status 22 modified
 контракты/setup/manual checklist — README. Предлагаемый commit владельцу после review:
 `feat: add equipment maintenance history`. Stage 3 целиком ещё не принят. Следующий план —
 **Stage 4.1 IT Tickets**, не начат и требует отдельного решения владельца.
+
+
+## 22. Stage 3.4 принят; Stage 4.1 реализован — 24.10.2026
+
+Stage 3.4 — **Completed / Accepted**. В задании 4.1 владелец подтвердил независимый статический
+Code Review и ручную приёмку. Чистый main/HEAD перед работой:
+`9a389da0f6c4deec59444b92f9eb1a8c4d01cf37`, `feat: add equipment maintenance history`.
+Git CLI не получил HTTPS credentials, GitHub connector compare HEAD→main подтвердил identical,
+ahead/behind 0: публикация проверена. Прежние отчёты §21 и далее сохранены как история.
+
+Stage 4.1 — **Implemented / Pending Independent Code Review**, без официальной приёмки.
+Domain Ticket содержит согласованные поля,7 категорий/5 статусов/4 приоритета; private setters,
+Title Trim 1–200 без controls, Description Trim 1–4000 с CR/LF/TAB, без остальных controls/NUL.
+Nullable Classroom/Equipment независимы, нет скрытого перемещения/изменения Equipment.
+
+CreateTicketRequest допускает только title/description/category/classroomId/equipmentId.
+Автор исключительно из текущей Identity-сессии; сервер задаёт Guid/UTC CreatedAt, New/Normal,
+AssignedToId и прочие nullable timestamps=null. Клиентские server-controlled поля игнорируются.
+Ответ 201 содержит persisted DTO и безопасные classroomNumber/equipmentName, без Identity secrets,
+без ложного Location. API только POST /api/tickets; GET/PUT/PATCH/DELETE отсутствуют.
+
+Номер — `IT-000001`: PostgreSQL bigint sequence TicketNumbers + InvariantCulture D6, после 999999
+растёт до IT-1000000, без truncation. Unique index Number, неизменяемость через поддерживаемый API;
+пропуски после rollback допустимы. Аддитивная migration20261024153519_Tickets создаёт только таблицу,
+sequence/checks/PK/unique+ 4 FK индекса; author/assignee/Classroom/Equipment RESTRICT, даты timestamptz,
+строковые enums, старые таблицы/migrations сохранены. Один AppDbContext, простые сервисы/DTO/endpoints.
+
+Матрица: Teacher/Teacher+Manager/Admin+Teacher 201, Manager/Admin без Teacher403, anonymous 401.
+Прежняя Teacher policy/CsrfValidationFilter/cookies/IsActive/stamp/MustChangePassword/logout/HTTPS/
+no-store/KnownProxies сохранены. Несуществующие ссылки 400, FK-гонки 409, другие database errors safe 500.
+EquipmentService не менялся: общий FK fallback обеспечивает DELETE → 409; прежняя Maintenance-защита работает.
+
+React /tickets: Ant Form,7 категорий, существующий ClassroomPicker и EquipmentPicker на прежнем API,
+search 350мс/page 20/abort/clear/ID payload, никакого редактирования справочников. Confirmation из 201,
+номер/название/категория/описание/New/Normal/дата/ссылки, plain text, «Создать ещё заявку».
+Transient state очищается при logout/identity/unmount/reload, ответ не хранится в storage/list cache/
+mutation result. Existing Axios/fresh CSRF/retry:false/sync submit guard/session check сохранены.
+Errors сохраняют draft,401→login/cache cleanup, ordinary403 не logout, special403→/me.
+Unknown outcome предупреждает уточнить результат у IT-администратора до ручного повтора.
+
+Финальные проверки: **142 unit + 126 настоящих PostgreSQL integration + 232 frontend passed,
+0 failed/skipped**. Locked restore/build 0 warnings/errors, migration generation/upgrade3.4/repeat/
+model/снимки 10 прежних таблиц/DB checks/FK/unique passed.8 параллельных Teachers →8 разных номеров,
+включая 999999→1000000; обе границы precheck/save/delete и rollback без partial Ticket проверены.
+npm ci/typecheck/build/audit 0, Compose config/build и healthy disposable DB/API/Caddy passed.
+Общий/Equipment+Maintenance/Classrooms/новый Tickets HTTP smoke passed; Tickets дополнительно проверил
+12 concurrent POST (по 6 Teacher и Teacher+Manager). Первые исправленные build/test failures описаны
+в PROJECT_STATE §15; прежние chunk 1394 kB и fsevents warnings остаются, dependencies/lockfiles сохранены.
+
+Настоящий browser через Caddy: Admin+Teacher форма/валидация/категории/create со связями IT-000015,
+pure Teacher create без связей IT-000016, Manager/Admin-only без формы, reload/logout/новая identity.
+PostgreSQL подтвердил 16 Ticket/16 уникальных номеров/New/Normal/null AssignedTo, оба browser records.
+Network outage disposable API: draft сохранён, предупреждение/нет auto POST/число строк 15 неизменно;
+после restart tmpfs keys прежняя cookie401, затем новый login и успешное создание 16-й заявки.
+320×760/1280×800: установившийся scrollWidth=clientWidth, screenshot вне Git, error log пуст.
+Известные пароли/полные descriptions в API logs не найдены. Временная fixture и реквизиты удалены,
+вкладка закрыта, viewport reset. Только вымышленные данные.
+
+Основной Compose был остановлен и остался остановлен; рабочие БД/volumes/keys/пользователи не менялись,
+новая migration к ним не применялась. Образы собраны; безопасное обновление после review — README.
+Not Verified: независимый review/приёмка 4.1, основная migration/login владельца, Production TLS/
+сертификаты/firewall/школьная сеть, representative load/full restore основного backup.
+Exactly-once нет, sequence допускает gaps, abort не гарантирует отмену серверного сохранения.
+
+Git main/HEAD 9a389da сохранён, изменения Stage 4.1 не staged/committed/pushed. AGENTS/REQUIREMENTS/
+старые migrations/lockfiles не менялись. Полный список — PROJECT_STATE §15. Предложение после review:
+`feat: implement ticket creation`. Следующий план — **Stage 4.2 «Просмотр и обработка»**, не начат
+автоматически. Comments/history/attachments относятся к 4.3/4.4, Tasks/Dashboard не реализованы.

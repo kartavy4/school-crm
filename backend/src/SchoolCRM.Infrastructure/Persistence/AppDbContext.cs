@@ -16,9 +16,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Domain.Equipment.EquipmentMaintenanceRecord> EquipmentMaintenanceRecords => Set<Domain.Equipment.EquipmentMaintenanceRecord>();
 
+    public DbSet<Domain.Tickets.Ticket> Tickets => Set<Domain.Tickets.Ticket>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasSequence<long>(TicketConfiguration.NumberSequence).StartsAt(1);
+        builder.ApplyConfiguration(new TicketConfiguration());
         builder.ApplyConfiguration(new ClassroomConfiguration());
         builder.ApplyConfiguration(new EquipmentConfiguration());
         builder.ApplyConfiguration(new EquipmentMaintenanceRecordConfiguration());

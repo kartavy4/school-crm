@@ -314,7 +314,7 @@ Offset-страницы не являются snapshot при конкурент
 - Контроль выполнения.
 - Хранение комментариев и истории.
 
-Основные сущности:
+Целевые сущности (на Stage 4.1 реализован только Ticket):
 
 - Ticket.
 - TicketComment.
@@ -342,6 +342,35 @@ Offset-страницы не являются snapshot при конкурент
 Номер заявки должен формироваться на сервере.
 
 Учитель имеет доступ только к собственным заявкам, если дополнительные разрешения не предоставлены явно.
+
+Реализовано Stage 4.1 (Implemented / Pending Independent Code Review, 24.10.2026):
+Ticket private setters/Create, Title Trim1–200 без controls, Description Trim1–4000 с CR/LF/TAB.
+Семь TicketCategory: PrintersScanners/Computers/NetworkInternet/Software/ProjectorsInteractiveBoards/
+Accounts/Other. TicketStatus: New/InProgress/Waiting/Resolved/Closed; TicketPriority: Low/Normal/High/Critical.
+Один AppDbContext, migration20261024153519_Tickets: таблица Tickets, required/length/enum/text/number
+checks, unique Number и четыре FK-индекса. FK автора/исполнителя на AspNetUsers, nullable Classroom/
+Equipment — RESTRICT; даты timestamptz. Категории расширяются кодом/allowlist/check migration,
+отдельного управления справочником нет. Старые таблицы и migrations не менялись.
+
+Number: PostgreSQL bigint sequence TicketNumbers, atomic nextval и InvariantCulture D6 → IT-000001.
+После999999 строка растёт, не обрезается; unique index гарантирует уникальность, пропуски допустимы.
+Номер неизменяем через API. Сервер задаёт Guid/CreatedById из Identity/UTC CreatedAt/New/Normal;
+AssignedToId/UpdatedAt/ResolvedAt/ClosedAt=null. Request allowlist только title/description/category/
+classroomId/equipmentId. Ссылки независимы и не перемещают Equipment. Existence precheck →field400,
+конкретный FK race →409, SaveChanges атомарна, другие ошибки остаются безопасным500.
+Equipment DELETE использует прежний общий FK409; изменение самого Equipment при создании Ticket нет.
+
+Единственный endpoint POST /api/tickets: Teacher policy/CsrfValidationFilter/201 persisted DTO
+без Location на отсутствующий GET. DTO содержит безопасные подписи classroomNumber/equipmentName.
+Teacher/Teacher+Manager/Admin+Teacher разрешены, Manager/Admin-only403, anonymous401.
+No-store/Production HTTPS/MustChangePassword/IsActive/stamp/cookies/logout сохранены.
+GET списка/detail и обработка относятся к4.2; TicketComment/History/Attachment пока отсутствуют.
+
+React /tickets: Teacher-only Ant Form и confirmation из201, другим ролям информационное сообщение.
+ClassroomPicker и Equipment API/hooks переиспользованы для поиска350мс/page20/abort/clear/ID.
+Existing Axios/fresh CSRF/mutation retry:false/sync submit guard/session/unmount guards;
+confirmation только transient state, без storage/fake list cache/mutation response cache.
+Plain text/русский UX; unknown outcome не повторяет POST и предлагает проверить результат у Admin.
 
 ### 6.4. Tasks
 
@@ -745,7 +774,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage 3.4 — Equipment Maintenance History (Implemented / Pending Independent Code Review, 23.10.2026). Stage 3.3 принят владельцем в задании 3.4. Основной архитектурный подход сохранён.
+Текущий этап: Stage 4.1 — IT Tickets (Implemented / Pending Independent Code Review, 24.10.2026). Stage 3.4 принят владельцем в задании 4.1. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 

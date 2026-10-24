@@ -1,11 +1,11 @@
 # SchoolCRM — Project State
 
-**Версия:** 1.9
+**Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 4.1 — IT Tickets: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 23.10.2026
+**Дата:** 24.10.2026
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -13,6 +13,8 @@
 **Stage 3.2:** Completed / Accepted — независимый статический review без блокирующих ошибок, ручная приёмка и commit подтверждены владельцем в задании 3.3. Commit `40992da`; удалённый `main` проверен через GitHub connector и совпадает.
 
 **Stage 3.3:** Completed / Accepted — независимый статический review без блокирующих ошибок, готовность и commit подтверждены владельцем в задании 3.4. GitHub main = `0cd44b5`, ahead/behind 0.
+
+**Stage 3.4:** Completed / Accepted — в задании 4.1 владелец подтвердил независимый статический Code Review и ручную приёмку. Commit `9a389da` опубликован: GitHub compare HEAD→main identical, ahead/behind 0. Старые отчёты ниже сохраняют статус на момент их написания; актуальный результат Stage 4.1 — §15.
 
 ## 1. Область и история
 
@@ -1034,5 +1036,250 @@ frontend/src/styles.css
 frontend/src/test/equipmentServer.ts
 frontend/vitest.config.ts
 scripts/smoke-equipment.mjs
+scripts/smoke.mjs
+```
+
+
+## 15. Stage 4.1 — Создание IT-заявок, 24.10.2026
+
+**Implemented / Pending Independent Code Review.** Реализована только итерация 4.1.
+Независимую проверку и окончательную приёмку выполняет владелец. Stage 4 целиком не принят;
+Stage 4.2/4.3/4.4 не начаты. AGENTS.md и REQUIREMENTS.md сохранены.
+
+### Исходное состояние и расхождения
+
+Чистое дерево, `main`, HEAD `9a389da0f6c4deec59444b92f9eb1a8c4d01cf37`,
+`feat: add equipment maintenance history`. Прежний Stage 3.4 зафиксирован. Локальный origin/main
+совпадал. Git CLI `ls-remote` не получил HTTPS credentials; подключённый GitHub compare
+HEAD→main подтвердил identical, ahead/behind 0. Данные о push проверены отдельно от наличия commit.
+Документы ещё ожидали приёмки 3.4; в новом задании владелец подтвердил review и приёмку.
+Текущие статусы обновлены, исторические результаты и принятые решения сохранены.
+
+### Domain / Application
+
+Ticket: Id/Number/Title/Description/CreatedById/AssignedToId/EquipmentId/ClassroomId/Category/
+Priority/Status/CreatedAt/UpdatedAt/ResolvedAt/ClosedAt. Private setters, Create; нет update API,
+машины переходов, BaseEntity, domain events или зависимостей Identity/EF в Domain.
+Title Trim 1–200 без controls; Description Trim 1–4000, CR/LF/TAB разрешены, остальные controls/NUL
+отклоняются. Кириллица/Latin/цифры/пунктуация и HTML как обычный текст поддержаны.
+Nullable ClassroomId/EquipmentId независимы; Guid.Empty запрещён, отсутствующие ссылки → field 400.
+Местоположение выбранного устройства не обязано совпадать с кабинетом заявки.
+
+Категории: PrintersScanners, Computers, NetworkInternet, Software, ProjectorsInteractiveBoards,
+Accounts, Other. Статусы: New/InProgress/Waiting/Resolved/Closed. Приоритеты: Low/Normal/High/Critical.
+API принимает только канонический строковый код категории; числа/регистр/неизвестные коды →400.
+CreateTicketRequest явно допускает только Title/Description/Category/ClassroomId/EquipmentId.
+ITicketService/TicketOperationResult сохраняют существующее разделение слоёв.
+
+Сервер создаёт Guid/Number/UTC CreatedAt, определяет CreatedById из текущей Identity;
+Status=New, Priority=Normal, AssignedToId/UpdatedAt/ResolvedAt/ClosedAt=null.
+Подмена этих полей JSON игнорируется и не влияет на сохранённые значения.
+Response: id/number/title/description/category/classroomId/classroomNumber/equipmentId/equipmentName/
+status/priority/createdAt; persisted DTO с точностью PostgreSQL, без секретов и внутренних полей Identity.
+
+### PostgreSQL / номера / целостность
+
+Один AppDbContext. Аддитивная migration `20261024153519_Tickets` добавляет только Tickets,
+`TicketNumbers` (bigint sequence, старт 1), PK, unique IX_Tickets_Number, четыре FK-индекса,
+required/max length/checks непустых текстов, формата номера и строковых enums.
+CreatedAt и nullable даты — timestamptz; все четыре FK (автор/исполнитель/кабинет/оборудование)
+используют RESTRICT. Старые migrations не редактировались; схема Identity/Equipment/Classrooms/
+Maintenance не менялась. Добавление категории в будущем потребует расширить allowlist/check,
+без отдельной таблицы категорий или перестройки модели.
+
+Сервис получает атомарный PostgreSQL nextval и форматирует положительный bigint как `IT-` + D6
+с InvariantCulture. После IT-999999 следует IT-1000000: строка не обрезается. Number private set,
+API изменения номера отсутствует. Count/Max/in-memory counters/время/React для нумерации не используются.
+Unique index — окончательная защита уникальности. Неиспользованные номера после rollback допустимы.
+Одна SaveChanges атомарна; известные FK-гонки →409, прочие DbUpdateException → безопасный 500.
+
+EquipmentService не переписан: его прежний общий FK conflict возвращает 409 для Ticket.
+Устройство и заявка сохраняются, сообщение не выдаёт Ticket за Maintenance. Старое специфичное
+409 equipment_maintenance_exists продолжает работать; оборудование без ссылок удаляется по прежним
+правилам. Создание Ticket не меняет Status/UpdatedAt/ClassroomId Equipment.
+
+Фактические проверки: восемь одновременных HTTP POST от разных Teachers →8 записей/8 Guid/8 разных
+номеров/8 авторов, включая IT-999999 и IT-1000000. Детерминированные исчезновения Equipment,
+Classroom и автора между precheck/Save →409, 0 частичных Ticket; следующий номер не переиспользован.
+Обратная гонка DELETE с появлением Ticket и настоящий одновременный POST/DELETE сохраняют FK,
+без orphan records и ложного 201. Direct SQL подтверждает FK автора/исполнителя/кабинета/устройства,
+NOT NULL, длины/checks и unique index. Upgrade поверх 3.4/repeat/HasPendingModelChanges=false и
+снимки всех десяти прежних таблиц (семь Identity + Classroom + Equipment + Maintenance) проверены.
+
+### API / безопасность
+
+Только POST `/api/tickets`: Teacher policy + существующий CsrfValidationFilter;201 с DTO без ложного
+Location. GET списка/detail, PUT/PATCH/DELETE, comments/history/attachments отсутствуют.
+Teacher/Teacher+Manager/Admin+Teacher →201; Manager/Admin без Teacher →403; anonymous →401.
+UUID/валидация/неизвестные ссылки →400 ValidationProblem; подтверждённая FK-гонка →409;
+внутренняя ошибка →500 без SQL/stack traces. Endpoint описан в Development OpenAPI.
+
+Tickets включён в прежнее no-store/Production HTTPS middleware. Cookie/IsActive/SecurityStamp/
+MustChangePassword/logout/Data Protection/KnownProxies не менялись. Проверены missing/invalid/
+foreign identity/anonymous CSRF, trailing slash, required change, disabled/revoked cookies/logout,
+Production HTTP с поддельным forwarded scheme и настоящий HTTPS test host.
+API-логи disposable fixture не содержат известных вымышленных паролей и полных browser descriptions.
+
+### React
+
+Существующий `/tickets` заменён на рабочую русскую страницу. Только Teacher видит Ant Form:
+Название/Категория/Описание проблемы, необязательные Кабинет/Оборудование. Автор/номер/workflow/
+даты/вложения не предлагаются. Остальным ролям показано честное сообщение о будущей обработке,
+без фиктивных списков, счётчиков и утверждений об отсутствии записей.
+
+ClassroomPicker переиспользован; EquipmentPicker использует прежний Equipment API/hooks.
+Оба lookup: серверные страницы 20, поиск после 350мс, отмена устаревших GET, ID в payload,
+очистка/null, loading/empty/error/retry, без загрузки всего реестра или редактирования справочников.
+Equipment label содержит название/модель/IP/инвентарный номер/кабинет. Явный кабинет не перезаписывается.
+
+POST использует существующий Axios и свежий CSRF, mutation retry:false, синхронный submit guard,
+AbortSignal/unmount и проверку текущей identity. Ответ 201 показывается только соответствующей сессии;
+данные подтверждения — transient React state, не storage/list/query/mutation-result cache.
+Ошибка сохраняет ввод;401 очищает private cache/login, обычный 403 не завершает сессию,
+password_change_required перепроверяет `/me`. При потере ответа предупреждение:
+«Не удалось подтвердить создание заявки. Возможно, обращение сохранилось. Перед повторной
+отправкой уточните результат у IT-администратора». Автоматического повтора нет.
+
+Подтверждение показывает фактический Number/название/категорию/описание/New/Normal/дату/ссылки
+из backend response. HTML остаётся текстом, время — в зоне браузера. «Создать ещё заявку» открывает
+чистую форму. Logout/смена identity/уход убирают прежние draft/confirmation и отсекают поздний ответ.
+
+### Фактически выполненные финальные проверки
+
+| Команда / проверка | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| `dotnet restore backend/SchoolCRM.slnx --locked-mode` | успешно |0|0|
+| `dotnet tool restore`; EF migration generation с design-only connection | успешно |0|0|
+| `dotnet build backend/SchoolCRM.slnx --no-restore` | 0 warnings/errors |0|0|
+| `dotnet test backend/tests/SchoolCRM.UnitTests --no-build` |142|0|0|
+| `node scripts/test-backend.mjs`: Release/Docker unit |142|0|0|
+| тот же harness: настоящая disposable PostgreSQL integration |126|0|0|
+| Migration upgrade3.4/repeat/model/constraints/сохранность старых данных | успешно |0|0|
+| `cd frontend && npm ci` | успешно, lockfile сохранён |0|0|
+| `npm --prefix frontend run typecheck` | успешно |0|0|
+| `npm --prefix frontend test` |232|0|0|
+| `npm --prefix frontend run build` | успешно |0|0|
+| `npm --prefix frontend audit` | 0 vulnerabilities |0|0|
+| `docker compose config --quiet`; `docker compose build` | успешно |0|0|
+| `node scripts/auth-browser-environment.mjs`: tmpfs DB/API/Caddy | healthy |0|0|
+| `SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs` | успешно |0|0|
+| fixture credentials + `smoke-equipment.mjs` | CRUD/search/maintenance/security passed |0|0|
+| fixture credentials + `smoke-classrooms.mjs` | регрессия passed |0|0|
+| fixture credentials + `smoke-tickets.mjs` | создание/RBAC/CSRF/12 parallel POST/409/OpenAPI passed |0|0|
+| настоящий IAB browser через Caddy | passed, подробности ниже |0|0|
+| `node --check scripts/smoke-tickets.mjs`; `git diff --check` | успешно |0|0|
+
+Добавлено 31 unit + 24 integration + 30 frontend cases; прежний набор сохранён. Два старых
+migration-count assertions актуализированы с 5 до 6. Новых зависимостей/major upgrades нет.
+Первый backend build выявил 4 CS1931 (имена pattern variables и LINQ range variables); имена
+разведены, финальные builds без ошибок. Первый новый frontend run:26 passed/4 failed из-за
+неоднозначного текста placeholder/error, подписи кабинета, aria-label меню и сброса поиска Ant Select
+при blur. Исправлены тестовые selectors/ожидания, production logic не подстраивалась под tests.
+Повтор нового набора 30/30, полный 232/232. Targeted диагностический запуск одного case пропускал
+остальные 26 по фильтру и не считается полным прогоном. Полный DB harness не имел skipped cases.
+Остались прежние npm fsevents warning и Vite chunk warning:1394.19 kB /437.18 kB gzip.
+
+### Browser / Docker / основное окружение
+
+Реальный браузер: Admin+Teacher заполнил форму с кабинетом и Equipment, обязательная валидация,
+семь категорий, подтверждение IT-000015, multiline HTML как текст. Pure Teacher создал IT-000016
+без optional links; PostgreSQL подтвердил обе записи, авторство проверено integration tests.
+После smoke в fixture16 записей/16 уникальных номеров, все New/Normal/null AssignedTo.
+Manager и Admin без Teacher видят информационное состояние без формы. Reload сохраняет auth,
+confirmation не восстанавливается из storage, logout/new identity не показывают прежние сведения.
+
+Во время browser проверки остановлен только disposable API: получено предупреждение о неизвестном
+результате, ввод сохранён, число Ticket осталось 15 и автоматического POST не было. После запуска
+API tmpfs key ring заново создан (это свойство временной fixture); прежняя cookie получила 401,
+React вернул login. После нового входа pure Teacher успешно создал 16-ю запись.
+Это не тест постоянных Production keys: их конфигурация сохранена без изменений.
+
+320×760 и 1280×800: форма и confirmation доступны, после media/layout transition document
+scrollWidth=clientWidth (320/1280). Краткое промежуточное значение 420 сразу после viewport resize
+исчезло после перестроения layout, переполнения в установившемся состоянии нет. Скриншоты вне Git
+в каталоге визуализаций чата: ticket-form-320/1280.png, ticket-created-320/1280.png,
+ticket-teacher-created.png, ticket-manager.png, ticket-admin-without-teacher.png.
+Browser error log на завершении пуст. Реальные рабочие учётные записи не использовались.
+
+Docker Engine первоначально был выключен; запущен Docker Desktop. Основные три Compose-контейнера
+были exited и остались остановлены. Основная Development БД/volumes/keys/пользователи не менялись;
+миграция к ней не применялась. Новые образы собраны. Все smoke и обновления схемы — только в
+изолированных PostgreSQL; tmpfs fixture/контейнеры/сети/реквизиты после проверок удалены,
+браузерная вкладка закрыта, viewport override сброшен.
+
+### Ограничения / ручная приёмка / следующий шаг
+
+Not Verified: независимый Code Review и приёмка 4.1, применение migration к основной Development БД,
+рабочий login владельца, Production TLS/certificates/proxy/firewall/школьная сеть, representative load,
+полное восстановление основного backup. Готовность schema проверена на disposable PostgreSQL;
+это не подтверждение обновления localhost:8080. Readiness проверяет соединение, а не версию схемы.
+
+Нумерация не обязана быть непрерывной. Exactly-once/idempotency нет: abort/потеря ответа не
+гарантируют отмену серверного сохранения. При unknown outcome обращаться к IT-администратору,
+POST вручную без проверки не повторять. Данные подтверждения исчезают после reload; чтение
+существующих заявок будет в 4.2. Ticket history/comment/attachment и Admin workflow не реализованы.
+Существующие Equipment/Classroom last-write-wins и offset pagination остались прежними.
+
+Checklist владельца (в disposable fixture, команды и migration workflow — README):
+1. Войти Teacher, проверить обязательные поля/семь категорий, создать заявку без ссылок.
+2. Выбрать кабинет и устройство через поиск/страницы, проверить фактический номер/New/Normal/дату.
+3. Очистить обе ссылки, выбрать другой кабинет независимо от Equipment, создать ещё одну заявку.
+4. Проверить errors/сохранение draft/unknown outcome/отсутствие двойного submit и автоматического retry.
+5. Manager и Admin без Teacher: формы нет, прямой POST с корректным CSRF получает 403.
+6. Teacher+Manager/Admin+Teacher: создание доступно; anonymous/disabled/logout/required change блокируются.
+7. Проверить Equipment DELETE → 409 при Ticket, прежние Maintenance/Users/Classrooms/Equipment Search.
+8. Проверить 320×760/1280×800, reload/logout/смену identity; после успеха «Создать ещё заявку».
+9. Передать исходники на независимый review, принять результат либо вернуть замечания.
+
+Следующее действие — review и ручная приёмка владельцем. Следующий план ROADMAP — Stage 4.2
+«Просмотр и обработка», не начинать автоматически. Commit/push выполняет владелец после review.
+Предлагаемое сообщение: `feat: implement ticket creation`.
+
+### Файлы / Git
+
+Ветка `main`, исходный и итоговый HEAD `9a389da0f6c4deec59444b92f9eb1a8c4d01cf37`.
+Изменения только Stage 4.1, без staged changes; index/commit/push/reset/clean не выполнялись.
+Полный перечень файлов ниже; секретов/.env/dumps/keys/node_modules/bin/obj в изменениях нет.
+
+Итоговый status: 15 modified + 23 untracked файлов, всего 38.
+
+```text
+ARCHITECTURE.md
+CHATGPT_HANDOFF.md
+NEXT_STEPS.md
+PROJECT_STATE.md
+README.md
+ROADMAP.md
+backend/src/SchoolCRM.Api/Program.cs
+backend/src/SchoolCRM.Api/Tickets/TicketEndpoints.cs
+backend/src/SchoolCRM.Application/Tickets/TicketContracts.cs
+backend/src/SchoolCRM.Domain/Tickets/Ticket.cs
+backend/src/SchoolCRM.Domain/Tickets/TicketCategory.cs
+backend/src/SchoolCRM.Domain/Tickets/TicketPriority.cs
+backend/src/SchoolCRM.Domain/Tickets/TicketStatus.cs
+backend/src/SchoolCRM.Infrastructure/DependencyInjection.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/AppDbContext.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/TicketConfiguration.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261024153519_Tickets.Designer.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261024153519_Tickets.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+backend/src/SchoolCRM.Infrastructure/Tickets/TicketService.cs
+backend/tests/SchoolCRM.IntegrationTests/MaintenanceEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/TicketEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/UserManagementEndpointTests.cs
+backend/tests/SchoolCRM.UnitTests/TicketTests.cs
+frontend/src/app/router/AppRouter.tsx
+frontend/src/features/tickets/api/errors.ts
+frontend/src/features/tickets/api/tickets.test.ts
+frontend/src/features/tickets/api/tickets.ts
+frontend/src/features/tickets/components/EquipmentPicker.tsx
+frontend/src/features/tickets/components/TicketCreateForm.tsx
+frontend/src/features/tickets/components/Tickets.test.tsx
+frontend/src/features/tickets/components/TicketsPage.tsx
+frontend/src/features/tickets/hooks/useCreateTicket.ts
+frontend/src/features/tickets/types.ts
+frontend/src/styles.css
+frontend/src/test/ticketsServer.ts
+scripts/smoke-tickets.mjs
 scripts/smoke.mjs
 ```

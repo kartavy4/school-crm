@@ -1,50 +1,47 @@
 # SchoolCRM — Next Steps
 
-**Версия:** 1.8
-**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review
-**Stage 1 / 2.1 / 2.2 / 2.3.1 / 2.3.2 / 3.1 / 3.2 / 3.3:** Completed / Accepted
-**Дата:** 23.10.2026
+**Версия:** 2.0
+**Дата:** 24.10.2026
+**Текущий этап:** Stage 4.1 — IT Tickets: Implemented / Pending Independent Code Review
+**Stage 1 / 2.1 / 2.2 / 2.3.1 / 2.3.2 / 3.1 / 3.2 / 3.3 / 3.4:** Completed / Accepted
 
-## Реализованная область
+## Реализовано
 
-Append-only EquipmentMaintenanceRecord, DateOnly/описание/серверные author+UTC,
-один AppDbContext и аддитивная migration, RESTRICT Equipment/Identity FK и индекс сортировки.
-GET/POST /api/equipment/{equipmentId}/maintenance: сотрудникам чтение, Admin+CSRF создание,
-server pagination1/20(max100), PerformedOn/CreatedAt/Id DESC. PUT/PATCH/DELETE истории нет.
-Equipment с историей не удаляется(409); Retired и изменение карточки сохраняют записи.
-React история/Ant Form в карточке, loading/empty/error/retry/pages, автор/даты/plain text,
-свежий CSRF, targeted invalidation, защита submit и прежние identity/cache/session guards.
-Полный отчёт и список файлов — PROJECT_STATE §14.
+Teacher-only POST /api/tickets и React /tickets: Title/Description/Category, optional Classroom/Equipment,
+серверные Guid/Identity author/UTC/New/Normal, номер IT-000001 через PostgreSQL sequence + unique index.
+Один AppDbContext, аддитивная Tickets migration, четыре RESTRICT FK; Equipment DELETE → 409 сохраняет ссылки.
+Fresh CSRF/cookies/no-store/Production HTTPS/MustChangePassword сохранены. Search/page 20/abort selectors,
+подтверждение из 201 response, отсутствие retry, защита submit/identity/logout/late response.
+Нет списка/карточки/обработки/истории/комментариев/вложений. Отчёт и файлы — PROJECT_STATE §15.
 
-Stage 3.3 принят владельцем в задании 3.4: независимый статический review без блокирующих ошибок,
-готовность и commit подтверждены. GitHub connector: main identical `0cd44b5`, ahead/behind0.
+Stage 3.4 принят по заданию 4.1: независимый review и ручная приёмка подтверждены владельцем.
+Git main/HEAD 9a389da, начальное дерево чистое; GitHub remote identical/ahead 0/behind 0 проверен connector.
 
 ## Следующее действие владельца
 
-1. Независимый Code Review3.4: DTO allowlist/current user/DateOnly/UTC/validation, EF migration/index/
-   RESTRICT, ожидаемые FK races, deletion409, auth/CSRF/no-store/MustChangePassword и query isolation.
-2. Открыть [основной реестр](http://localhost:8080/equipment), обновить вкладку. API/Caddy обновлены,
-   migration применена явно дважды с проверенным backup; fingerprints девяти прежних таблиц совпали,
-   PostgreSQL container/volumes/keys сохранены. История в основной БД не заполнялась тестовыми данными.
-3. Пройти checklist README «История обслуживания — Stage 3.4» в disposable fixture:
-   Admin date/description/create/order/pages/reload/DELETE409/Retired; Teacher/Manager read-only,
-   разные устройства, logout/identity/required change, 320×760 и 1280×800, прежние модули.
-4. Принять результат либо вернуть конкретные замечания. Затем владелец решает commit/push:
-   `feat: add equipment maintenance history`. Codex Git-операции фиксации/публикации не выполнял.
-5. Следующий план — **Stage 4.1 — IT Tickets**, согласно ROADMAP. Не начинать автоматически.
-   Stage 3 целиком не принят до review и подтверждения владельца. Tickets/Tasks/network monitoring нет.
+1. Независимый Code Review 4.1: DTO allowlist/Identity author, nextval+unique/рост номера/rollback,
+   миграция/RESTRICT, field validation/FK races/DELETE → 409, Teacher policy/CSRF/no-store/HTTPS.
+2. Выполнить checklist README «Создание заявок — Stage 4.1» в disposable fixture: Teacher с/без ссылок,
+   поисковые selectors/clear/pages, server confirmation, errors/network/double submit, Manager/Admin 403,
+   Teacher+Manager/Admin+Teacher 201, logout/required change,320×760/1280×800, регрессии.
+3. Основной Development Compose остался остановлен, migration к рабочей БД не применена.
+   После review обновить его по безопасному README workflow: pending migrations, защищённый проверенный
+   backup, явный migrate/repeat, сравнение сохранности прежних данных, health/HTTP smoke.
+4. Принять результат либо вернуть замечания. Владелец выполняет commit/push после review:
+   `feat: implement ticket creation`. Codex не выполнял фиксацию/публикацию.
+5. Следующий план — **Stage 4.2 «Просмотр и обработка»**. Не начинать автоматически.
 
-## Проверки / Not Verified
+## Проверки / ограничения
 
-- Финальные 111 unit + 102 настоящих PostgreSQL integration + 202 frontend passed,0 failed/skipped.
-  Restore/build/typecheck/npm ci/build/audit(0 vulnerabilities)/Compose config+build прошли.
-- Disposable DB/API/Caddy healthy, общий/equipment+maintenance/classrooms HTTP smoke и настоящий
-  browser smoke прошли. Первые исправленные frontend failures/timeouts — PROJECT_STATE §14.
-  Vitest ограничен 2 workers без увеличения таймаутов; обычный npm test проходит весь набор.
-- Основной localhost: backup pg_dump/pg_restore --list, migrate/repeat, сохранность данных,
-  health/HTTP smoke и JS/CSS hashes проверены. Backup вне Git,0700/0600.
-- Review/приёмка 3.4, рабочий login владельца, representative load, Production TLS/сертификаты/
-  firewall/школьная сеть и полный restore Development backup — **Not Verified**.
-- Ограничения: current author DisplayName, нет corrections API/immutable name snapshot;
-  offset pagination без snapshot, unknown POST outcome/abort, прежнее Equipment last-write-wins.
-  Vite chunk/fsevents warnings остаются. Новые зависимости/роли/бизнес-модули не добавлены.
+- 142 unit + 126 настоящих PostgreSQL integration + 232 frontend passed, 0 failed/skipped в финальных
+  полных прогонах. Locked restore/build/typecheck/npm ci/build/audit(0 vulnerabilities)/Compose build/config passed.
+- Upgrade со схемы 3.4/repeat/HasPendingModelChanges=false/старые данные, unique/DB checks/FK,
+  8 одновременных POST/рост через 999999 и детерминированные create/delete races passed.
+- Disposable DB/API/Caddy healthy; общий/Tickets/Equipment+Maintenance/Classrooms HTTP smoke passed.
+  Реальный browser: Teacher/Admin+Teacher create, Manager/Admin-only без формы, network/no retry,
+  reload/logout/оба размера passed. Временные ресурсы/реквизиты удалены, viewport сброшен.
+- Not Verified: независимый review/приёмка 4.1, основная Development migration/рабочий login,
+  Production TLS/сертификаты/firewall/сеть, representative load и full restore основного backup.
+- Sequence допускает пропуски; unknown POST outcome требует проверки у IT-администратора.
+  Exactly-once нет, abort не отменяет уже принятое изменение. После reload подтверждение исчезает;
+  чтение заявок будет в 4.2. Прежние Vite chunk/fsevents warnings остаются.

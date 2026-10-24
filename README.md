@@ -10,7 +10,8 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 3.1:** Completed / Accepted — подтверждено владельцем в задании 3.2.
 **Stage 3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.3.
 **Stage 3.3:** Completed / Accepted — подтверждено владельцем в задании 3.4; commit `0cd44b5` опубликован.
-**Текущий этап:** Stage 3.4 — Equipment Maintenance History: Implemented / Pending Independent Code Review.
+**Stage 3.4:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 4.1.
+**Текущий этап:** Stage 4.1 — Создание заявок: Implemented / Pending Independent Code Review.
 
 ## Реализовано
 
@@ -32,9 +33,10 @@ SchoolCRM — локальная система для IT-заявок, учёт
 - Реестр `/classrooms`: список/поиск/пагинация/карточка для сотрудников, создание/редактирование для Admin.
 - Реестр `/equipment`: все согласованные поля, 8 типов/4 статуса, nullable кабинет, поиск по шести характеристикам, комбинированные фильтры/сортировка/пагинация/карточка; create/edit/delete только Admin.
 - История обслуживания в карточке Equipment: дата работ, описание, автор; чтение сотрудникам, добавление Admin; запрет удаления устройства с историей.
+- Teacher-only `/tickets`: создание IT-заявки, поиск кабинета/оборудования, серверный номер и подтверждение.
 - Docker Compose: PostgreSQL, API, Caddy; наружу опубликован только localhost-порт Caddy.
 
-Заявки, поручения и Dashboard со статистикой не реализованы.
+Создание IT-заявок реализовано на Stage 4.1; просмотр/обработка заявок, поручения и Dashboard со статистикой пока не реализованы.
 Equipment ссылается на существующий Classroom; в карточке кабинета пока нет списка оборудования,
 связанных заявок или счётчиков.
 Ученики, оценки, посещаемость и управление учебным процессом не входят в SchoolCRM.
@@ -81,7 +83,7 @@ Production; переключение сделано явно только в л�
 docker compose run --rm --no-deps schoolcrm-api --migrate-database
 ```
 
-Команда применяет миграции Identity, Classrooms, Equipment и EquipmentMaintenanceHistory в настроенной БД; она не создаёт администратора.
+Команда применяет миграции Identity, Classrooms, Equipment, EquipmentMaintenanceHistory и Tickets в настроенной БД; она не создаёт администратора.
 Миграция 20261021052133_UserManagement добавляет IsActive=true, MustChangePassword=false,
 CreatedAt и UpdatedAt, сохраняя пользователей, пароли и роли. CreatedAt прежних пользователей
 равен времени миграции: прежняя схема не хранила эту дату. Применяйте миграции до запуска нового API.
@@ -905,3 +907,137 @@ Checklist владельца:
 сертификаты/firewall/школьная сеть, representative load и полный restore Development backup.
 Stage 4.1 IT Tickets не начат. Commit/push выполняет владелец после review:
 `feat: add equipment maintenance history`.
+
+
+## Создание заявок — Stage 4.1
+
+**Implemented / Pending Independent Code Review — 24.10.2026.** Stage 3.4 принят владельцем;
+предыдущие разделы содержат исторические проверки. Следующие итерации не начаты.
+Основной Development Compose был остановлен и остался остановлен: новая migration к нему
+не применялась. После review выполните безопасное обновление ниже; до обновления localhost:8080
+может показывать прежнюю сборку. Все новые проверки выполнялись в disposable окружении.
+
+После входа преподаватель открывает «Заявки» либо `/tickets`:
+
+1. Заполнить обязательные «Название» (Trim1–200) и «Описание проблемы» (Trim1–4000).
+   Описание допускает переносы строк/TAB и отображается обычным текстом, HTML не исполняется.
+2. Выбрать одну из 7 категорий: принтеры и сканеры, компьютеры, сеть и интернет, программное
+   обеспечение, проекторы и интерактивные доски, учётные записи, прочее.
+3. При необходимости найти кабинет по номеру/названию. Поиск серверный после 350мс, страницы 20
+   («Назад»/«Далее»). Можно оставить пустым или очистить крестиком; Teacher не создаёт кабинеты здесь.
+4. При необходимости выбрать устройство по названию/модели/IP/инвентарному номеру. Результат
+   показывает модель/IP/кабинет для различения устройств, серверные страницы 20, есть очистка.
+   Кабинет обращения и кабинет устройства могут различаться; местоположение оборудования не меняется.
+5. «Отправить заявку» получает свежий CSRF и ждёт backend201. Подтверждение показывает фактический
+   номер, название, категорию, описание, статус «Новая», приоритет «Обычный», дату и выбранные связи.
+6. «Создать ещё заявку» открывает чистую форму. При ошибке ввод сохраняется; double submit
+   блокируется. После logout/смены identity/reload подтверждение не восстанавливается из storage.
+
+Номер формирует только backend: PostgreSQL sequence TicketNumbers + unique index, `IT-000001`.
+После 999999 номер растёт до IT-1000000, пропуски допустимы. Автор определяется текущей Identity,
+CreatedAt — UTC сервера; в UI дата показана в зоне браузера. New означает, что обращение создано;
+исполнитель пока не назначен. Teacher не выбирает приоритет, статус, автора, номер или даты.
+
+Создание разрешено Teacher, Teacher+Manager, Admin+Teacher. Admin/Manager без Teacher видят
+информационное сообщение без формы. Нет чтения списка/карточки или обработки до Stage 4.2,
+комментариев/истории до 4.3 и вложений до 4.4. Кнопок загрузки/ссылок на отсутствующие карточки нет.
+Это границы итерации, а не сообщение об отсутствии записей в БД.
+
+При timeout/потере ответа результат неизвестен: возможно, заявка уже сохранилась. Уточните результат
+у IT-администратора перед повторной отправкой; автоматического retry POST нет. После reload форма
+не показывает прежнюю заявку, поскольку read API пока отсутствует. Abort не отменяет уже принятое
+сервером изменение; exactly-once/idempotency этой итерацией не реализованы.
+
+| Endpoint | Доступ / контракт |
+|---|---|
+| POST /api/tickets | Teacher + fresh CSRF;201 DTO без Location |
+
+JSON request: `{title,description,category,classroomId,equipmentId}`. Nullable ссылки необязательны;
+Guid.Empty/некорректный UUID запрещены. Category — канонический код PrintersScanners/Computers/
+NetworkInternet/Software/ProjectorsInteractiveBoards/Accounts/Other. Числа и неизвестные коды →400.
+Response: `{id,number,title,description,category,classroomId,classroomNumber,equipmentId,equipmentName,
+status,priority,createdAt}`. Автор/номер/workflow поля из JSON не присваиваются Ticket.
+400 — ValidationProblem/CSRF/неизвестная ссылка;401 — нет сессии;403 — нет Teacher/required change;
+409 — подтверждённый FK conflict;500 — реальная внутренняя ошибка без SQL/секретов.
+No-store, Production HTTPS, IsActive/stamp/MustChangePassword/cookie/CSRF сохранены.
+Equipment со связанной Ticket нельзя удалить (409); для списания использовать Retired.
+
+### Проверки и disposable fixture
+
+```bash
+dotnet restore backend/SchoolCRM.slnx --locked-mode
+dotnet build backend/SchoolCRM.slnx --no-restore
+dotnet test backend/tests/SchoolCRM.UnitTests --no-build
+node scripts/test-backend.mjs
+npm --prefix frontend ci
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix frontend audit
+docker compose config --quiet
+docker compose build
+node scripts/auth-browser-environment.mjs
+```
+
+Во втором терминале, с напечатанным абсолютным путём fixture (0600, вне Git):
+
+```bash
+SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs
+SCHOOLCRM_URL=http://localhost:18080 \
+SCHOOLCRM_TEST_CREDENTIALS='<абсолютный-путь-fixture/credentials.json>' \
+node scripts/smoke-tickets.mjs
+```
+
+smoke-tickets отказывается работать на основном 8080, создаёт только вымышленные данные в fixture:
+Teacher/Manager/Teacher+Manager, required change, CSRF/validation/201/defaults/optional links,
+параллельные номера, logout, no-store/OpenAPI и Equipment DELETE → 409. Пишет только вне Git
+`tickets-browser-credentials.json` и `tickets-browser-state.json` для ручной проверки. Для регрессии
+используйте прежние smoke-equipment.mjs и smoke-classrooms.mjs. Общий auth rate limiter сохранён;
+при 429 дождитесь нового минутного окна, не отключайте защиту. Ctrl+C fixture удаляет её данные.
+
+Финальные результаты:142 unit + 126 реальных PostgreSQL integration + 232 frontend passed,
+0 failed/skipped; typecheck/build/audit 0/Compose/HTTP/browser passed. Старые fsevents и Vite chunk
+warnings остаются. Неподключённые/skipped DB tests не заменяют PostgreSQL harness.
+Подробности гонок, исправленных первых failures, браузерных проверок и полный список файлов — PROJECT_STATE §15.
+
+Checklist владельца:
+
+1. Teacher: обязательные поля/семь категорий, создание без связей, серверный номер/New/Normal.
+2. Поиск/страницы/выбор/clear обоих lookup, независимые кабинет/устройство, создание со связями.
+3. Подтверждение из backend response, plain multiline text/дата, «Создать ещё заявку»/чистая форма.
+4. Ошибки 400/401/403/409/network, сохранение draft, отсутствие double submit/auto retry.
+5. Manager/Admin-only без формы; прямой POST+CSRF403. Teacher+Manager/Admin+Teacher 201.
+6. Logout/reload/смена identity/required change, размеры 320×760 и 1280×800.
+7. Equipment DELETE → 409 при Ticket, прежние Equipment Search/Maintenance/Users/Classrooms.
+8. Независимый Code Review, ручная приёмка и решение владельца о commit/push.
+
+### Безопасное обновление основной Development БД после review
+
+Миграция `20261024153519_Tickets` добавляет только Tickets/sequence/checks/indexes/RESTRICT FK.
+Старые Identity/Classrooms/Equipment/Maintenance данные сохраняются; upgrade/repeat/model проверены
+на disposable PostgreSQL. Основная БД этой итерацией не обновлялась.
+
+Перед применением проверьте `__EFMigrationsHistory`: после Stage 3.4 ожидаются 5 прежних migrations,
+единственная новая — Tickets. Для БД с ценными данными остановите API, создайте защищённый
+`pg_dump -Fc` вне Git (каталог 0700/файл 0600), проверьте архив `pg_restore --list`, сохраните count +
+агрегированные отпечатки 10 прежних таблиц. Не выводите содержимое Identity/пароли/секреты.
+
+```bash
+docker compose config --quiet
+docker compose build
+docker compose up -d --wait schoolcrm-db
+docker compose stop schoolcrm-api
+# Проверить migration history, создать/проверить backup и снимки прежних таблиц.
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
+docker compose run --rm --no-deps schoolcrm-api --migrate-database
+# Убедиться:6 migrations, pending нет, прежние данные неизменны.
+docker compose up -d --no-deps --wait schoolcrm-api schoolcrm-web
+node scripts/smoke.mjs
+```
+
+Не удалять volumes/БД, не применять EnsureDeleted, не пересоздавать PostgreSQL ради обновления.
+Startup автоматически не применяет migrations. Полный restore backup проверяется отдельно;
+pg_restore --list не заменяет восстановление. Реальный Production TLS/сертификаты/firewall/сеть,
+нагрузка, рабочая identity владельца и приёмка 4.1 остаются Not Verified.
+Следующий план — Stage 4.2 «Просмотр и обработка», не начинать автоматически.
+Commit/push выполняет владелец: `feat: implement ticket creation`.

@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IClassroomService, ClassroomService>();
         services.AddScoped<Application.Equipment.IEquipmentService, Equipment.EquipmentService>();
         services.AddScoped<Application.Equipment.IMaintenanceService, Equipment.MaintenanceService>();
+        services.AddScoped<Application.Tickets.ITicketService, Tickets.TicketService>();
         return services;
     }
 }

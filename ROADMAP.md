@@ -238,7 +238,7 @@ Stage 3.1 отдельно разрешён заданием
 
 ## 6. Этап 3 — Equipment & Classrooms
 
-**Статус:** In Progress — 3.1/3.2/3.3 Completed / Accepted; 3.4 Implemented / Pending Independent Code Review; Stage 3 целиком не принят
+**Статус:** Итерации 3.1–3.4 Completed / Accepted — приёмка 3.4 подтверждена владельцем в задании 4.1
 
 ### Цель
 
@@ -297,10 +297,10 @@ remote main identical, ahead/behind 0. Исходные проверки 3.3: 96
 
 ### Итерация 3.4 — История обслуживания
 
-**Implemented / Pending Independent Code Review — 23.10.2026.** 111 unit / 102 PostgreSQL integration /
+**Completed / Accepted — подтверждено владельцем в задании 4.1.** Независимый статический review и ручная приёмка пройдены; commit `9a389da` опубликован. Исторические проверки 23.10.2026: 111 unit / 102 PostgreSQL integration /
 202 frontend passed, 0 failed/skipped в финальных прогонах. Backend/frontend builds, audit,
 Compose/HTTP/browser smoke, сохранность данных и явная Development migration проверены.
-Независимый review и подтверждение владельца ожидаются; Stage 3 целиком не принят.
+Подтверждение review и приёмки владельцем получено в задании 4.1.
 
 - [x] Создать EquipmentMaintenanceRecord.
 - [x] Добавить записи об обслуживании (Admin, CSRF, серверное авторство/UTC).
@@ -324,7 +324,7 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ## 7. Этап 4 — IT Tickets
 
-**Статус:** Not Started
+**Статус:** In Progress — 4.1 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
 
 ### Цель
 
@@ -332,15 +332,17 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ### Итерация 4.1 — Создание заявок
 
-- [ ] Создать Ticket.
-- [ ] Создать категории и статусы.
-- [ ] Создать EF Core mapping.
-- [ ] Создать миграцию.
-- [ ] Реализовать создание заявки.
-- [ ] Создать форму React.
-- [ ] Автоматически определять автора.
-- [ ] Реализовать выбор кабинета.
-- [ ] Реализовать выбор оборудования.
+**Implemented / Pending Independent Code Review — 24.10.2026.** Ticket/7 категорий/5 статусов/4 приоритета, PostgreSQL sequence IT-000001/unique/RESTRICT, Teacher+CSRF POST и React form/lookup/confirmation. Финальные 142 unit / 126 PostgreSQL integration / 232 frontend passed, 0 failed/skipped; builds/Compose/HTTP/browser smoke passed. Основная Development migration не применена. Review/приёмка владельцем ожидаются; следующие итерации не начаты.
+
+- [x] Создать Ticket.
+- [x] Создать категории и статусы.
+- [x] Создать EF Core mapping.
+- [x] Создать миграцию.
+- [x] Реализовать создание заявки.
+- [x] Создать форму React.
+- [x] Автоматически определять автора.
+- [x] Реализовать выбор кабинета.
+- [x] Реализовать выбор оборудования.
 
 ### Итерация 4.2 — Просмотр и обработка
 
