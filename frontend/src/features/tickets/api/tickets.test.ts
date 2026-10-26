@@ -35,3 +35,22 @@ it('discards Axios internals and unknown fields while preserving known validatio
   const required = httpError(403); required.response!.data.code = 'password_change_required';
   expect(safeTicketsError(required).passwordChangeRequired).toBe(true);
 });
+
+it('passes all list filters and abort signals and uses distinct read endpoints', async () => {
+  const { listTickets, getTicket, listTicketAssignees } = await import('./tickets');
+  const { testTicket } = await import('../../../test/ticketsServer'); mock.tickets.items = [{ ...testTicket }];
+  const signal = new AbortController().signal; const params = { page: 2, pageSize: 10, search: '%_\\', category: 'PrintersScanners', status: 'New', classroomId: 'room' } as const;
+  await listTickets(params, signal); await getTicket(testTicket.id, signal); await listTicketAssignees({ page: 1, pageSize: 20, search: 'IT' }, signal);
+  const calls = mock.transport.mock.calls.map(([config]) => config).filter(c => c.url?.startsWith('/tickets'));
+  expect(calls.map(c => c.url)).toEqual(['/tickets', '/tickets/ticket-42', '/tickets/assignees']); expect(calls[0].params).toEqual(params); expect(calls.every(c => c.signal === signal)).toBe(true);
+});
+it('uses a separate allowlist for each PUT with a fresh CSRF and required version', async () => {
+  const { changeTicket } = await import('./tickets'); const { testTicket } = await import('../../../test/ticketsServer'); mock.tickets.items = [{ ...testTicket }];
+  const signal = new AbortController().signal;
+  await changeTicket({ kind: 'status', id: testTicket.id, version: 42, status: 'Waiting' }, signal);
+  await changeTicket({ kind: 'priority', id: testTicket.id, version: 43, priority: 'Critical' }, signal);
+  await changeTicket({ kind: 'assignee', id: testTicket.id, version: 44, assignedToId: null }, signal);
+  const puts = mock.transport.mock.calls.map(([config]) => config).filter(c => c.method === 'put');
+  expect(puts.map(c => JSON.parse(c.data))).toEqual([{ status: 'Waiting', version: 42 }, { priority: 'Critical', version: 43 }, { assignedToId: null, version: 44 }]);
+  expect(mock.server.csrfCalls).toBe(3); expect(puts.every(c => c.signal === signal && c.headers?.['X-CSRF-TOKEN'] === 'user-csrf')).toBe(true);
+});

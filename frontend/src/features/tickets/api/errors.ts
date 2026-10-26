@@ -20,7 +20,7 @@ export function safeTicketsError(error: unknown): TicketsApiError {
 }
 export function ticketsErrorMessage(error: unknown): string {
   if (!(error instanceof TicketsApiError) || error.status === undefined || error.status >= 500)
-    return 'Не удалось подтвердить создание заявки. Возможно, обращение сохранилось. Перед повторной отправкой уточните результат у IT-администратора.';
+    return 'Не удалось подтвердить создание заявки. Возможно, обращение сохранилось. Обновите список «Мои заявки» и проверьте результат перед повторной отправкой.';
   if (error.passwordChangeRequired) return 'Необходимо сменить временный пароль. Проверяем сессию…';
   if (error.csrf) return 'Не удалось проверить защитный токен. При следующей отправке будет получен новый токен.';
   if (error.status === 400) return 'Проверьте поля формы. Сервер отклонил данные.';
@@ -29,4 +29,25 @@ export function ticketsErrorMessage(error: unknown): string {
   if (error.status === 409) return 'Связанные данные изменились. Проверьте выбранные кабинет и оборудование перед повторной отправкой.';
   if (error.status === 429) return 'Слишком много запросов. Подождите и отправьте заявку вручную.';
   return 'Не удалось создать заявку. Проверьте данные перед повторной отправкой.';
+}
+
+export function ticketReadErrorMessage(error: unknown): string {
+  if (error instanceof TicketsApiError) {
+    if (error.passwordChangeRequired) return 'Необходимо сменить временный пароль. Проверяем сессию…';
+    if (error.status === 400) return 'Проверьте параметры запроса.';
+    if (error.status === 401) return 'Сессия завершена. Войдите снова.';
+    if (error.status === 403) return 'Доступ к заявкам не предоставлен.';
+    if (error.status === 404) return 'Заявка не найдена или недоступна.';
+    if (error.status === 429) return 'Слишком много запросов. Подождите и повторите вручную.';
+  }
+  return 'Не удалось загрузить данные. Повторите запрос.';
+}
+export function ticketUpdateErrorMessage(error: unknown): string {
+  if (!(error instanceof TicketsApiError) || error.status === undefined || error.status >= 500)
+    return 'Не удалось подтвердить сохранение. Результат неизвестен. Обновите данные и проверьте их перед повторным сохранением.';
+  if (error.csrf) return 'Не удалось проверить защитный токен. При следующем сохранении будет получен новый токен.';
+  if (error.status === 409) return 'Заявка уже была изменена или исполнитель больше недоступен. Обновите данные перед сохранением.';
+  if (error.status === 400) return 'Сервер отклонил данные. Проверьте выбранное значение и обновите карточку.';
+  if (error.status === 403 && !error.passwordChangeRequired) return 'Обработка заявок доступна только IT-администратору.';
+  return ticketReadErrorMessage(error);
 }

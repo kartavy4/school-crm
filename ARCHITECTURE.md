@@ -372,6 +372,19 @@ Existing Axios/fresh CSRF/mutation retry:false/sync submit guard/session/unmount
 confirmation только transient state, без storage/fake list cache/mutation response cache.
 Plain text/русский UX; unknown outcome не повторяет POST и предлагает проверить результат у Admin.
 
+Stage 4.1 принят владельцем в задании4.2; предыдущая запись описывает его исходный scope.
+Дополнение Stage 4.2 (Implemented / Pending Independent Code Review,26.10.2026): GET list/detail
+проверяют Admin либо CreatedById текущего Teacher до SQL Count/DTO projection; Manager-only403,
+чужой Teacher detail404. Separate Admin+CSRF PUT status/priority/assignee принимают expected uint32
+version. EF shadow uint IsRowVersion→xmin, UPDATE predicate/DbUpdateConcurrencyException→409;
+no-op проверяет версию под FOR SHARE без UPDATE. Domain остаётся без EF/Identity. Назначение активного
+Admin валидируется в короткой транзакции с user FOR UPDATE и membership/role FOR SHARE. Disable
+не очищает прежние назначения. Migration20261026071737_TicketProcessing добавляет только два индекса;
+Npgsql не создаёт системный xmin, старые Tickets/sequence/FK сохраняются. React list/detail routes,
+identity+roles query scope, explicit refresh при409/unknown outcome, без auto mutation retry.
+TicketHistoryEntry/инициатор изменений не реализованы до 4.3; это временный пробел требований истории.
+Полные контракты/проверки — PROJECT_STATE §17 и README. Основная Development schema обновлена до4.2 по отдельному поручению26.10.2026 — PROJECT_STATE §18.
+
 ### 6.4. Tasks
 
 Назначение:
@@ -774,7 +787,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage 4.1 — IT Tickets (Implemented / Pending Independent Code Review, 24.10.2026). Stage 3.4 принят владельцем в задании 4.1. Основной архитектурный подход сохранён.
+Текущий этап: Stage 4.2 — Ticket Viewing & Processing (Implemented / Pending Independent Code Review,26.10.2026). Stage 4.1 принят владельцем в задании 4.2. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 

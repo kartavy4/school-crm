@@ -38,6 +38,10 @@ await request('/api/auth/me', 401);
 await request('/api/users', 401);
 await request('/api/classrooms', 401);
 await request('/api/equipment', 401);
+await request('/api/tickets', 401);
+await request('/api/tickets/00000000-0000-0000-0000-000000000001', 401);
+await request('/api/tickets/assignees', 401);
+for (const kind of ['status', 'priority', 'assignee']) await request(`/api/tickets/00000000-0000-0000-0000-000000000001/${kind}`, 401, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 await request('/api/tickets', 401, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ title: 'Проверка', description: 'Проверка', category: 'Other' }) });
 await request('/api/equipment/00000000-0000-0000-0000-000000000001/maintenance', 401);

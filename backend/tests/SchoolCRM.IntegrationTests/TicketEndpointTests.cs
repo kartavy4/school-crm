@@ -28,7 +28,7 @@ public sealed class TicketEndpointTests
     [PostgreSqlTheory]
     [InlineData(null, 401)] [InlineData("Teacher", 201)] [InlineData("Manager", 403)]
     [InlineData("Admin", 403)] [InlineData("Teacher,Manager", 201)] [InlineData("Admin,Teacher", 201)]
-    public async Task OnlyTeachersCanCreateAndThereAreNoReadOrWorkflowEndpoints(string? roles, int status)
+    public async Task OnlyTeachersCanCreateAndUnsupportedWritesRemainUnavailable(string? roles, int status)
     {
         await using var database = await AuthenticationTestDatabase.CreateAsync();
         using var client = database.Factory.CreateBrowser();
@@ -36,12 +36,10 @@ public sealed class TicketEndpointTests
         using var response = await PostAsync(client, Input);
         Assert.Equal(status, (int)response.StatusCode); Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Null(response.Headers.Location);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.GetAsync("/api/tickets")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/tickets/" + Guid.NewGuid())).StatusCode);
         foreach (var method in new[] { HttpMethod.Put, HttpMethod.Patch, HttpMethod.Delete })
         {
             Assert.Equal(HttpStatusCode.MethodNotAllowed, (await SendAsync(client, method, "/api/tickets", Input)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, method, "/api/tickets/" + Guid.NewGuid(), Input)).StatusCode);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await SendAsync(client, method, "/api/tickets/" + Guid.NewGuid(), Input)).StatusCode);
         }
         await using var scope = database.Factory.Services.CreateAsyncScope();
         Assert.Equal(status == 201 ? 1 : 0, await scope.ServiceProvider.GetRequiredService<AppDbContext>().Tickets.CountAsync());
@@ -261,7 +259,7 @@ public sealed class TicketEndpointTests
         var before = await SnapshotAsync(database.ConnectionString);
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
         Assert.Equal(before, await SnapshotAsync(database.ConnectionString)); Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
         (await PostAsync(admin, Input with { ClassroomId = room.Id, EquipmentId = device.Id })).EnsureSuccessStatusCode();
         (await PostAsync(admin, Input)).EnsureSuccessStatusCode();
         var tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Number).ToListAsync();

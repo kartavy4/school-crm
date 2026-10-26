@@ -97,3 +97,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
 .ticket-form-error { margin-bottom: 16px; }
 .ticket-confirmation { margin: 24px 0; overflow-wrap: anywhere; }
 .ticket-confirmation .ant-descriptions-item-content { white-space: pre-wrap; }
+
+.ticket-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; align-items: end; margin-bottom: 16px; }
+.ticket-filters .ant-select { width: 100%; }
+.ticket-filters label { display: block; margin-bottom: 4px; }
+.ticket-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-processing-fields { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(120px, 1fr) minmax(150px, 2fr) minmax(170px, 1fr); gap: 12px; align-items: center; min-width: 0; }
+.ticket-processing-fields > * { min-width: 0; }
+@media (max-width: 600px) { .ticket-processing-fields { grid-template-columns: minmax(0, 1fr); } }

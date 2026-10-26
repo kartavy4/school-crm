@@ -41,6 +41,42 @@ public sealed class Ticket
         };
     }
 
+    public bool ChangeStatus(TicketStatus status)
+    {
+        if (!Enum.IsDefined(status)) throw new ArgumentOutOfRangeException(nameof(status));
+        if (Status == status) return false;
+        var now = DateTime.UtcNow;
+        if (status == TicketStatus.Resolved)
+        {
+            ResolvedAt = now;
+            ClosedAt = null;
+        }
+        else if (status == TicketStatus.Closed) ClosedAt = now;
+        else { ResolvedAt = null; ClosedAt = null; }
+        Status = status;
+        UpdatedAt = now;
+        return true;
+    }
+
+    public bool ChangePriority(TicketPriority priority)
+    {
+        if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
+        if (Priority == priority) return false;
+        Priority = priority;
+        UpdatedAt = DateTime.UtcNow;
+        return true;
+    }
+
+    // Eligibility (active Admin) is checked atomically by Infrastructure, outside Domain/Identity.
+    public bool Assign(Guid? assigneeId)
+    {
+        if (assigneeId == Guid.Empty) throw new ArgumentException("Укажите непустой UUID исполнителя.", nameof(assigneeId));
+        if (AssignedToId == assigneeId) return false;
+        AssignedToId = assigneeId;
+        UpdatedAt = DateTime.UtcNow;
+        return true;
+    }
+
     public static Dictionary<string, string[]> Validate(string? title, string? description, TicketCategory category,
         Guid authorId, Guid? classroomId, Guid? equipmentId)
     {

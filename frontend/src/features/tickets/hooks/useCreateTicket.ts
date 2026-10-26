@@ -5,6 +5,7 @@ import { clearPrivateQueries } from '../../auth/hooks/useAuthMutations';
 import type { CurrentUser } from '../../auth/types';
 import { createTicket } from '../api/tickets';
 import { TicketsApiError } from '../api/errors';
+import { ticketKeys } from './useTickets';
 import type { CreateTicketRequest, TicketCreatedResponse } from '../types';
 
 export function useCreateTicket(onCreated: (ticket: TicketCreatedResponse) => void) {
@@ -24,7 +25,10 @@ export function useCreateTicket(onCreated: (ticket: TicketCreatedResponse) => vo
     mutationFn: async (request: CreateTicketRequest) => {
       const ticket = await createTicket(request, controller.current!.signal);
       const session = client.getQueryData<CurrentUser | null>(currentUserKey);
-      if (sameSession() && session?.roles.includes('Teacher') && !session.mustChangePassword) onCreated(ticket);
+      if (sameSession() && session?.roles.includes('Teacher') && !session.mustChangePassword) {
+        void client.invalidateQueries({ queryKey: ticketKeys.all });
+        onCreated(ticket);
+      }
       // The confirmation belongs to this mounted session, not a list or mutation-result cache.
     },
     onError: async error => {

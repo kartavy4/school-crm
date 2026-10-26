@@ -7,7 +7,7 @@ using SchoolCRM.Infrastructure.Persistence.Configurations;
 
 namespace SchoolCRM.Infrastructure.Tickets;
 
-public sealed class TicketService(AppDbContext db) : ITicketService
+public sealed partial class TicketService(AppDbContext db) : ITicketService
 {
     public async Task<TicketOperationResult> CreateAsync(Guid authorId, CreateTicketRequest request, CancellationToken token)
     {

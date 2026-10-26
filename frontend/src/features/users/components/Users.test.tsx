@@ -394,7 +394,7 @@ it('aborts a pending reset on navigation and ignores a late secret response', as
   await userEvent.click(screen.getByRole('button', { name: 'Тестовый переход' }));
   expect(signal?.aborted).toBe(true);
   await act(async () => pending.resolve());
-  await screen.findByRole('heading', { name: 'Заявки' });
+  await screen.findByRole('heading', { name: 'Все заявки' });
   expect(screen.queryByLabelText('Временный пароль сотрудника')).toBeNull();
   expect(JSON.stringify(client.getMutationCache().getAll().map(mutation => mutation.state))).not.toContain(testTemporaryPassword);
 });

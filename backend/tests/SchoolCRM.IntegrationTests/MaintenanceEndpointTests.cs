@@ -187,7 +187,7 @@ public sealed class MaintenanceEndpointTests
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
         Assert.True(before.SequenceEqual(await SnapshotAsync(database.ConnectionString)), "All previous data must be preserved.");
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
         (await PostAsync(admin, equipment.Id, Input)).EnsureSuccessStatusCode();
         var record = await db.EquipmentMaintenanceRecords.AsNoTracking().SingleAsync();
         Assert.Equal(new DateOnly(2026, 10, 22), record.PerformedOn); Assert.Equal(DateTimeKind.Utc, record.CreatedAt.Kind);

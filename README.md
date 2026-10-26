@@ -11,7 +11,8 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.3.
 **Stage 3.3:** Completed / Accepted — подтверждено владельцем в задании 3.4; commit `0cd44b5` опубликован.
 **Stage 3.4:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 4.1.
-**Текущий этап:** Stage 4.1 — Создание заявок: Implemented / Pending Independent Code Review.
+**Stage 4.1:** Completed / Accepted — независимый Code Review и окончательная приёмка подтверждены владельцем в задании4.2.
+**Текущий этап:** Stage 4.2 — Просмотр и обработка: Implemented / Pending Independent Code Review.
 
 ## Реализовано
 
@@ -33,10 +34,13 @@ SchoolCRM — локальная система для IT-заявок, учёт
 - Реестр `/classrooms`: список/поиск/пагинация/карточка для сотрудников, создание/редактирование для Admin.
 - Реестр `/equipment`: все согласованные поля, 8 типов/4 статуса, nullable кабинет, поиск по шести характеристикам, комбинированные фильтры/сортировка/пагинация/карточка; create/edit/delete только Admin.
 - История обслуживания в карточке Equipment: дата работ, описание, автор; чтение сотрудникам, добавление Admin; запрет удаления устройства с историей.
-- Teacher-only `/tickets`: создание IT-заявки, поиск кабинета/оборудования, серверный номер и подтверждение.
+- `/tickets`: собственные заявки Teacher, все заявки Admin, поиск/фильтры/страницы; `/tickets/:id` — карточка.
+- Admin: статус/приоритет/назначение активного Admin, xmin concurrency409, no-op и fresh CSRF.
+- Прежняя Teacher form создания, поиск кабинета/оборудования, серверный номер, подтверждение и переход к карточке.
 - Docker Compose: PostgreSQL, API, Caddy; наружу опубликован только localhost-порт Caddy.
 
-Создание IT-заявок реализовано на Stage 4.1; просмотр/обработка заявок, поручения и Dashboard со статистикой пока не реализованы.
+Создание, просмотр и обработка IT-заявок реализованы на Stage4.1–4.2. История/комментарии4.3, вложения4.4, поручения и Dashboard со статистикой пока не реализованы.
+**Основной localhost:8080 обновлён до Stage 4.2 по отдельному поручению владельца 26.10.2026.** Backup/migrate/repeat/сохранность данных/health/HTTP/assets проверены — PROJECT_STATE §18. Рабочие учётные записи не менялись; независимый review и приёмка4.2 ещё ожидаются.
 Equipment ссылается на существующий Classroom; в карточке кабинета пока нет списка оборудования,
 связанных заявок или счётчиков.
 Ученики, оценки, посещаемость и управление учебным процессом не входят в SchoolCRM.
@@ -83,7 +87,7 @@ Production; переключение сделано явно только в л�
 docker compose run --rm --no-deps schoolcrm-api --migrate-database
 ```
 
-Команда применяет миграции Identity, Classrooms, Equipment, EquipmentMaintenanceHistory и Tickets в настроенной БД; она не создаёт администратора.
+Команда применяет миграции Identity, Classrooms, Equipment, EquipmentMaintenanceHistory, Tickets и TicketProcessing в настроенной БД; она не создаёт администратора.
 Миграция 20261021052133_UserManagement добавляет IsActive=true, MustChangePassword=false,
 CreatedAt и UpdatedAt, сохраняя пользователей, пароли и роли. CreatedAt прежних пользователей
 равен времени миграции: прежняя схема не хранила эту дату. Применяйте миграции до запуска нового API.
@@ -179,7 +183,7 @@ Admin в рабочей БД; существующая учётная запис
 Неверный JSON получает безопасный 400. Пароли, хеши, security stamps и внутренние исключения не
 включаются в API. Публичной регистрации нет. Users API доступен только Admin.
 
-React получает CSRF перед **каждым** login/logout/change-password/изменением Users, Classrooms или Equipment и использует `headerName` из ответа сервера.
+React получает CSRF перед **каждым** login/logout/change-password/изменением Users, Classrooms, Equipment или Tickets и использует `headerName` из ответа сервера.
 Токен живёт только в рамках операции и не кешируется; поэтому logout после login автоматически
 получает токен текущей identity. При CSRF 400 форма предлагает повторить действие с новым токеном,
 без автоматического повторения POST. Браузер сам передаёт same-origin HttpOnly cookies.
@@ -203,8 +207,7 @@ Cookies HttpOnly, SameSite=Strict, host-only, Path=/; срок ticket 8 часо
 он не является механизмом отзыва украденной копии cookie.
 
 Политики Admin, Manager и Teacher требуют одноимённую роль. Admin **не** проходит Manager-политику
-без отдельно назначенной роли Manager. Проверки владельца конкретной заявки/поручения будут
-добавлены вместе с этими модулями. Тестовые endpoints проверки ролей отсутствуют в production API.
+без отдельно назначенной роли Manager. Ownership заявок проверяется backend; правила поручений будут добавлены вместе с Tasks. Тестовые endpoints проверки ролей отсутствуют в production API.
 При добавлении будущих изменяющих endpoints обязательны backend-авторизация и CsrfValidationFilter.
 
 ## Users API — Stage 2.3.1
@@ -911,11 +914,13 @@ Stage 4.1 IT Tickets не начат. Commit/push выполняет владе�
 
 ## Создание заявок — Stage 4.1
 
-**Implemented / Pending Independent Code Review — 24.10.2026.** Stage 3.4 принят владельцем;
+**Исторический отчёт реализации4.1 от24.10.2026.** Stage4.1 теперь Completed / Accepted по заданию4.2. Актуальный контракт чтения/обработки — следующий раздел4.2; ниже сохранены первоначальный scope и проверки. Stage 3.4 принят владельцем;
 предыдущие разделы содержат исторические проверки. Следующие итерации не начаты.
-Основной Development Compose был остановлен и остался остановлен: новая migration к нему
-не применялась. После review выполните безопасное обновление ниже; до обновления localhost:8080
-может показывать прежнюю сборку. Все новые проверки выполнялись в disposable окружении.
+Основной Development обновлён 24.10.2026: откройте [Заявки](http://localhost:8080/tickets)
+и обновите прежнюю вкладку (на macOS ⌘⇧R). Migration применена явно дважды с проверенным
+backup и подтверждением сохранности десяти прежних таблиц/volumes/keys — PROJECT_STATE §16.
+Форма доступна Teacher; Admin/Manager без Teacher видят информационное состояние.
+Предыдущие бизнес-проверки выполнялись в disposable окружении; рабочие данные для тестов не создавались.
 
 После входа преподаватель открывает «Заявки» либо `/tickets`:
 
@@ -1015,7 +1020,8 @@ Checklist владельца:
 
 Миграция `20261024153519_Tickets` добавляет только Tickets/sequence/checks/indexes/RESTRICT FK.
 Старые Identity/Classrooms/Equipment/Maintenance данные сохраняются; upgrade/repeat/model проверены
-на disposable PostgreSQL. Основная БД этой итерацией не обновлялась.
+на disposable PostgreSQL. Основная Development БД также обновлена 24.10.2026 с проверенным
+backup и неизменностью прежних данных (PROJECT_STATE §16). Для последующих обновлений:
 
 Перед применением проверьте `__EFMigrationsHistory`: после Stage 3.4 ожидаются 5 прежних migrations,
 единственная новая — Tickets. Для БД с ценными данными остановите API, создайте защищённый
@@ -1041,3 +1047,160 @@ pg_restore --list не заменяет восстановление. Реаль
 нагрузка, рабочая identity владельца и приёмка 4.1 остаются Not Verified.
 Следующий план — Stage 4.2 «Просмотр и обработка», не начинать автоматически.
 Commit/push выполняет владелец: `feat: implement ticket creation`.
+
+
+## Просмотр и обработка — Stage 4.2
+
+**Implemented / Pending Independent Code Review — 26.10.2026.** Stage 4.1 принят владельцем.
+Основной [localhost:8080](http://localhost:8080/tickets) пока обслуживает4.1; его БД и рабочие
+учётные записи этой итерацией не менялись. Для приёмки 4.2 используйте disposable fixture ниже.
+
+Teacher открывает «Мои заявки», сохраняет прежнее создание и после201 получает «Открыть заявку».
+Admin открывает «Все заявки», ищет номер/название, совмещает фильтры статуса/категории/кабинета,
+выбирает серверную страницу. Поиск 350мс, страницы10/20/50/100, reset и manual refresh.
+Ссылка номера открывает `/tickets/:id`; reload сохраняет маршрут и действующую сессию.
+Описание — обычный текст с переносами, даты — в часовом поясе браузера.
+
+| Роли | Чтение | Создание | Обработка/кандидаты |
+|---|---|---|---|
+| Teacher; Teacher+Manager | Только свои; чужая карточка404 | Да | Нет,403 |
+| Admin без Teacher | Все | Нет,403 | Да |
+| Admin+Teacher | Все | Да | Да |
+| Manager без Admin/Teacher | Нет,403 | Нет,403 | Нет,403 |
+| Anonymous |401|401|401|
+
+Только Admin видит «Обработка заявки»: три отдельные операции статуса, приоритета и исполнителя.
+Кандидаты — только активные пользователи с Admin (любой комбинации ролей); поиск/страницы выполняет
+сервер. «Не назначен»/очистка снимают назначение. Отключённый прежний исполнитель остаётся видимым,
+можно переназначить или снять назначение. Backend повторно проверяет кандидата под блокировками.
+
+Статусы New/InProgress/Waiting/Resolved/Closed и приоритеты Low/Normal/High/Critical передаются
+каноническими строками. Любой существующий статус допустим; Resolved задаёт ResolvedAt UTC,
+Closed задаёт ClosedAt с сохранением прежнего ResolvedAt; возврат в активный статус очищает обе даты,
+Closed→Resolved очищает ClosedAt и задаёт новое ResolvedAt. No-op сохраняет все временные поля и version.
+UpdatedAt меняется только при фактическом изменении; исходные поля заявки и Equipment не редактируются.
+
+Каждый PUT передаёт ожидаемую version из свежей карточки. EF/PostgreSQL xmin защищает реальную запись.
+При409 ввод сохранён, повторное сохранение заблокировано: нажмите «Обновить данные», проверьте новое
+состояние и выберите изменение заново. Никакого автоматического повтора или скрытого слияния.
+При timeout/потере ответа результат неизвестен: также сначала обновите данные и проверьте результат.
+После успешного создания с потерянным ответом обновите «Мои заявки» перед ручным повтором POST.
+Abort не гарантирует отмену уже принятой операции. Обычный403 сохраняет сессию,401 очищает private cache,
+специальный password_change_required открывает существующую обязательную смену пароля.
+
+### API4.2
+
+| Endpoint | Контракт |
+|---|---|
+| GET /api/tickets | Teacher ownership/Admin all; `{items,page,pageSize,totalCount}` |
+| GET /api/tickets/{id} | Разрешённая карточка с version; чужая Teacher404 |
+| GET /api/tickets/assignees | Только Admin; `{items:[{id,displayName}],page,pageSize,totalCount}` |
+| PUT /api/tickets/{id}/status | Admin+fresh CSRF; `{status,version}` →200 detail |
+| PUT /api/tickets/{id}/priority | Admin+fresh CSRF; `{priority,version}` →200 detail |
+| PUT /api/tickets/{id}/assignee | Admin+fresh CSRF; `{assignedToId:UUID|null,version}` →200 detail |
+| POST /api/tickets | Прежний Teacher+CSRF пятизначный allowlist и201 сохранены |
+
+GET list: page 1–1000000/default 1, pageSize 1–100/default 20; search Trim≤200 без controls по Number/Title,
+без регистра, буквальные `%`, `_`, `\`; status/category канонические коды; classroomId optional непустой UUID.
+Неизвестный UUID кабинета даёт пустую страницу. Все фильтры/ownership/Count/sort/page выполняет PostgreSQL;
+порядок CreatedAt DESC→Id DESC. Assignees: page/pageSize/search с теми же границами, поиск DisplayName.
+
+List item: `{id,number,title,category,status,priority,createdAt,author,assignee,classroomId,classroomNumber}`.
+Person: `{id,displayName}`; assignee nullable. Detail дополнительно description,equipmentId,equipmentName,
+updatedAt,resolvedAt,closedAt,version. Version — положительный uint32 JSON number; используйте только
+полученное текущее значение. Identity hash/stamps/tokens/email/phone не выдаются. UTC на backend.
+400 — validation/UUID/JSON/version/CSRF;401 — session;403 — права/required change;404 — absent/inaccessible;
+409 `ticket_version_conflict` либо `ticket_assignee_conflict`;500 — безопасная внутренняя ошибка.
+Все ответы no-store; Production требует HTTPS. DTO не допускают изменения initial полей.
+
+### Миграция и сохранность
+
+`20261026071737_TicketProcessing` добавляет два индекса списка. EF shadow uint IsRowVersion отображён
+на уже существующий системный xmin. Провайдер Npgsql пропускает xmin DDL; upgrade SQL содержит только
+CREATE INDEX и migration history. Прежний author index сохранён, Tickets/sequence/FK/Identity/
+Classrooms/Equipment/Maintenance не пересоздаются. HasPendingModelChanges=false, upgrade с4.1,
+repeat, fingerprints прежних таблиц/Tickets и TicketNumbers проверены на disposable PostgreSQL.
+Миграция к основной Development БД явно применена дважды26.10.2026 с backup и проверкой сохранности
+11 таблиц/sequence/volumes/keys — PROJECT_STATE §18. Не запускайте destructive команды и не удаляйте volumes.
+
+После независимого review и отдельного согласования обновления существующей основной БД:
+
+1. Проверить ровно 6 прежних migrations и единственную новую TicketProcessing; остановить API
+   для согласованного снимка. Создать защищённый `pg_dump -Fc` вне Git (0700/0600), проверить архив.
+2. Сохранить count/fingerprints 11 прежних таблиц и last_value/is_called TicketNumbers без вывода данных.
+3. Собрать образы, явно применить migration, повторить и проверить прежние данные/sequence/7 migrations.
+4. Обновить только API/Caddy, проверить health, общий HTTP smoke и соответствие assets новой сборке.
+
+Автоматической миграции при startup нет. Readiness проверяет соединение, а не актуальность схемы.
+Команды прежнего безопасного workflow остаются применимы; запуск основной миграции не является частью4.2.
+
+### Проверки и ручная приёмка 4.2
+
+```bash
+dotnet restore backend/SchoolCRM.slnx --locked-mode
+dotnet build backend/SchoolCRM.slnx --no-restore
+dotnet test backend/tests/SchoolCRM.UnitTests --no-build
+node scripts/test-backend.mjs
+npm --prefix frontend ci
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix frontend audit
+docker compose config --quiet
+docker compose build
+node scripts/auth-browser-environment.mjs
+```
+
+Во втором терминале с credentials.json именно новой fixture (вне Git):
+
+```bash
+SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs
+SCHOOLCRM_URL=http://localhost:18080 \
+SCHOOLCRM_TEST_CREDENTIALS='<абсолютный-путь-fixture/credentials.json>' \
+node scripts/smoke-tickets.mjs
+```
+
+Новый smoke покрывает прежнее создание и list/detail/ownership/Admin workflow/no-op/stale409/
+active-Admin candidates/filtered total/UTC dates/обновления у Teacher. Записывает вне Git реквизиты
+и IDs вымышленных заявок. Для регрессии прежний smoke-equipment.mjs запускать в свежей пустой fixture
+ПЕРЕД smoke-tickets: старый smoke предполагает единственное Equipment с заданной моделью. Затем
+smoke-classrooms.mjs; общий auth limiter может дать429 после частых повторов — дождитесь нового окна.
+Ctrl+C удаляет только временные контейнеры/сети/tmpfs/credentials. Основной 8080 не используется.
+
+Финальные результаты: **161 unit +152 настоящих PostgreSQL integration +261 frontend passed,
+0 failed/skipped**; locked restore/build/typecheck/npm ci/build/audit0/Compose config/build/health passed.
+Общий/Tickets/Equipment+Maintenance/Classrooms и отдельный Users HTTP lifecycle passed.
+Настоящий browser/Caddy: Teacher create/list/detail/чужой404, Admin assign/status/priority, Teacher
+updated values, Manager restriction, reload/logout/identity, две вкладки409+explicit refresh и network
+unknown outcome прошли. 320×760/1280×800 без page overflow, table scroll внутри. Подробности первых
+исправленных failures, SQL и полный список файлов — PROJECT_STATE §17. Известные Vite chunk/fsevents
+warnings сохранены; dependencies/lockfiles не менялись.
+
+Checklist владельца:
+
+1. Teacher: создать вымышленную заявку, увидеть её в «Мои заявки», открыть номер/полный plain text,
+   связи/автора/локальные даты; перейти из201 в карточку и обновить страницу.
+2. Другой Teacher и Teacher+Manager: нет чужой заявки в списке/count; прямой URL получает404.
+   У Manager-only честное ограничение, никакого ложного «заявок нет».
+3. Admin: все заявки/авторы/исполнители; поиск номера/названия/кириллицы/%/_/\, комбинации фильтров,
+   server pages/filtered total/reset/loading/no-results/error/retry.
+4. Назначить себя или другого активного Admin, снять назначение; Teacher/Manager/disabled нельзя
+   назначить. Отключение прежнего исполнителя не уничтожает подпись; переназначение работает.
+5. Сменить статус и приоритет; проверить Resolved/Closed/reopen/Closed→Resolved и no-op. Teacher
+   видит новые значения после refresh, кнопок обработки у него нет. Admin+Teacher сохраняет создание.
+6. Открыть карточку в двух вкладках. Сохранить в первой, затем во второй со старой version:409,
+   draft остаётся, автоматического retry нет, explicit refresh сбрасывает stale draft.
+7. Проверить сеть/двойной submit/fresh CSRF/401/обычный403/required change/404/409/5xx. При неизвестном
+   результате сначала refresh, никакого успеха без подтверждения сервера.
+8. Logout/reload/смена identity не показывают прежний private cache. Проверить 320×760 и 1280×800;
+   горизонтальная прокрутка ограничена таблицей. Проверить Users/Classrooms/Equipment/Maintenance.
+9. Передать исходники на независимый review, принять либо вернуть замечания. Commit/push отдельным
+   поручением; Stage 4.3 автоматически не начинать.
+
+**Временное ограничение: TicketHistoryEntry/инициатор и история значимых изменений появятся в 4.3.**
+Stage 4.2 не считается полной реализацией REQUIREMENTS об истории. Нет comments/attachments/
+notifications/SLA/dashboard/изменения исходных полей. Технические логи и timestamps не заменяют историю.
+Независимый review/приёмка 4.2, Production TLS/firewall/сертификаты/сеть,
+representative load/full restore основного backup/рабочий login владельца — Not Verified.
+Следующий план —4.3, не начат. Предлагаемый commit после приёмки:
+`feat: add secure ticket viewing and processing`.

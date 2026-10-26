@@ -1,11 +1,11 @@
 # SchoolCRM — ChatGPT Handoff
 
-**Последнее обновление:** 24.10.2026
+**Последнее обновление:** 26.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 3.4 — Equipment Maintenance History (Completed / Accepted по заданию 4.1)
-**Текущий этап:** Stage 4.1 — IT Tickets: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 4.1 и ручная приёмка владельцем
+**Последний принятый этап:** Stage 4.1 — Создание заявок (Completed / Accepted по заданию 4.2)
+**Текущий этап:** Stage 4.2 — Ticket Viewing & Processing: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review Stage 4.2 и ручная приёмка владельцем
 
 ---
 
@@ -1036,3 +1036,103 @@ Git main/HEAD 9a389da сохранён, изменения Stage 4.1 не staged
 старые migrations/lockfiles не менялись. Полный список — PROJECT_STATE §15. Предложение после review:
 `feat: implement ticket creation`. Следующий план — **Stage 4.2 «Просмотр и обработка»**, не начат
 автоматически. Comments/history/attachments относятся к 4.3/4.4, Tasks/Dashboard не реализованы.
+
+
+## 23. Основной Development localhost:8080 обновлён — 24.10.2026
+
+По обращению владельца обновлены прежние Docker images до опубликованного Stage 4.1
+(commit f65ec7a). GitHub-публикация сама по себе не меняла запущенный Compose.
+Source/config без изменений, `docker compose config --quiet`/build passed. Подтверждены пять
+старых migrations; API остановлен кратковременно, PostgreSQL не останавливался/не пересоздавался.
+
+Backup: `~/.local/share/schoolcrm/backups/20261024-231730-before-tickets-ad6f2efa/schoolcrm.dump`,
+26 104 байта, каталог0700/файлы0600, pg_restore --list и наличие десяти таблиц проверены.
+Два явных --migrate-database: добавлена только20261024153519_Tickets, повтор без новых migrations.
+Count+отсортированные JSONB fingerprints семи Identity-таблиц/Classrooms/Equipment/Maintenance
+после каждого запуска совпали. Tickets до запуска API пуста; вымышленных записей в рабочей БД нет.
+
+API/Caddy обновлены `up -d --no-deps --wait`; три сервиса healthy. PostgreSQL container ID,
+DB/key volumes и key ring fingerprint сохранены. Рабочие пользователи/пароли/роли не менялись.
+Основной smoke прошёл, OpenAPI содержит POST /api/tickets с allowlist пяти полей; отдаваемые
+JS/CSS побайтно совпали с frontend/dist. Подробнее — PROJECT_STATE §16.
+
+Открыть http://localhost:8080/tickets, обновить вкладку. Создаёт Teacher (и комбинации с Teacher),
+Admin/Manager без Teacher видят информационное состояние до Stage4.2. Роли владельца не расширялись.
+Историческое Not Verified основной migration в §22 устранено; рабочий login владельца, full restore
+backup, Production TLS/сертификаты/firewall/сеть/нагрузка остаются Not Verified. Исходники не менялись,
+полный business test suite повторно не запускался. Документальные изменения не committed/pushed.
+Stage4.2 не начат, официальная независимая приёмка автоматически не объявлена.
+
+
+## 24. Stage 4.1 принят; Stage 4.2 реализован — 26.10.2026
+
+Приёмка 4.1 после независимого Code Review подтверждена владельцем в задании 4.2. Старые Pending
+в §22–23 — исторические. Исходный main/HEAD/local origin/main f65ec7a; GitHub compare подтвердил
+identical/ahead0/behind0. До задачи четыре документа уже содержали незакоммиченный отчёт об обновлении
+Development24.10; он сохранён. Commit/push/ветка/index и рабочие данные не менялись.
+
+4.2 — **Implemented / Pending Independent Code Review**. Teacher (также Teacher+Manager) читает
+только свои Tickets, чужая карточка404; Admin читает все и обрабатывает; Manager-only403.
+Admin+Teacher сохраняет создание. GET list/detail и Admin-only paginated assignees; отдельные PUT
+status/priority/assignee требуют expected uint32 version и fresh identity-bound CSRF. List filters
+status/category/classroomId, Number/Title ILIKE с literal %/_/\, Count/page в SQL, CreatedAt DESC→Id DESC.
+DTO Person только id/displayName; list без description, detail с полным текстом/связями/UTC датами.
+
+Domain ChangeStatus/ChangePriority/Assign, private initial fields. Повтор — no-op без timestamp/version
+update. Resolved задаёт ResolvedAt, Closed сохраняет ResolvedAt и задаёт ClosedAt, активные статусы
+очищают обе даты, Closed→Resolved задаёт новое выполнение и очищает закрытие. Активный Admin —
+единственный допустимый новый исполнитель; user FOR UPDATE + membership/role FOR SHARE защищают
+сохранение от disable/role-removal race. Прежнее назначение после disable остаётся видимым.
+
+EF shadow uint rowversion использует xmin; UPDATE с concurrency predicate, stale409 без retry,
+no-op проверяет version под FOR SHARE без UPDATE. Аддитивная migration20261026071737_TicketProcessing
+добавляет только два индекса; xmin DDL Npgsql опускает. Старый author index/Tickets/sequence/FK/данные
+сохранены; upgrade4.1/repeat/model и fingerprints проверены на disposable PostgreSQL.
+
+React /tickets list+прежняя Teacher form; /tickets/:id reloadable detail и три Admin actions.
+Debounce350ms/server filters/pages, plain text/локальные даты, fresh CSRF/AbortSignal/submit guard,
+query keys с identity+roles scope, invalidation после success, private cache cleanup на logout401.
+409/unknown outcome сохраняют ввод, запрещают повтор до явного refresh; optimistic updates нет.
+Обычный403 не logout, password_change_required использует существующую форму. Новых dependencies нет.
+
+Финальные проверки:161 unit /152 настоящих PostgreSQL integration /261 frontend passed,0 failed/skipped;
+locked restore/build, npm ci/typecheck/build/audit0, Compose config/build/fixture health,
+общий/Tickets и regression Equipment+Maintenance/Classrooms/Users HTTP smoke passed.
+Реальный browser: Teacher create/read, чужой404, Admin assign/status/priority, Teacher updated values,
+Manager restricted, reload/logout/identity, stale409 в двух вкладках, network unknown outcome,
+320×760/1280×800 без page overflow. Первые failures/исправления — PROJECT_STATE §17.
+
+**TicketHistoryEntry/инициатор изменений отложены до 4.3; это ещё не полное требование истории.**
+Комментарии4.3/вложения 4.4/Tasks/Dashboard не начаты. Основной 8080 по-прежнему4.1: его БД/volumes/
+keys/учётные записи не менялись, migration к нему не применена. Реальный Production/TLS/firewall/сеть,
+нагрузка/full restore/рабочий login владельца не проверялись. Independent review/приёмка 4.2 ожидаются.
+Сведения API/миграции/временных ограничений/checklist/файлов — README и PROJECT_STATE §17.
+Следующее действие: независимый review ZIP, затем ручная приёмка; commit/push только по новому
+разрешению владельца (`feat: add secure ticket viewing and processing`). Stage 4.3 не начинать.
+
+
+## 25. Основной localhost:8080 обновлён до Stage 4.2 — 26.10.2026
+
+По прямому поручению владельца выполнено отдельное deployment. Основной адрес:
+http://localhost:8080/tickets; прежнюю вкладку обновить ⌘⇧R. Исходный код не менялся.
+Подтверждены шесть прежних migrations; API кратковременно остановлен, PostgreSQL не пересоздавался.
+Создан защищённый backup вне Git (32 489 байт,0700/0600,pg_restore --list); путь и подробности —
+PROJECT_STATE §18. Два явных migrate добавили только TicketProcessing; семь migrations, два новых
+индекса, неизменные fingerprints11 таблиц/TicketNumbers. DB container/volumes/key ring сохранены.
+Новые API/Caddy healthy, полный основной HTTP smoke/OpenAPI/DTO/index+JS+CSS проверки прошли.
+Общая повторная сборка frontend получила сетевой отказ Docker Hub; использован уже проверенный
+локальный Stage4.2 image с побайтным совпадением всех файлов frontend/dist. API rebuild прошёл.
+Рабочие пользователи/пароли/роли/записи не менялись; login владельца не использовался.
+Историческое «основной8080 остаётся4.1» в §24 больше не актуально. Независимый review/приёмка4.2,
+Production/TLS/firewall/сеть/нагрузка/full restore backup остаются Not Verified. Commit/push нет,
+Stage4.3 не начат. Review ZIP обновлён только документацией deployment, без operational data.
+
+
+## 26. Публикация Stage 4.2 — разрешение владельца, 26.10.2026
+
+Владелец прямо поручил опубликовать текущий результат в https://github.com/kartavy4/school-crm.
+Разрешены commit `feat: add secure ticket viewing and processing` и fast-forward публикация main.
+Начальное состояние f65ec7a; исходники совпали с проверенным ZIP, operational data исключены.
+Git CLI не авторизован; используется подключённый GitHub. Локальный и удалённый результат должны
+быть сверены по commit/tree, рабочее дерево оставлено чистым. Это разрешение не заменяет независимый
+review/приёмку4.2; Stage4.3 не начат. Детали предшествующих тестов и deployment — PROJECT_STATE §17–19.

@@ -375,18 +375,30 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedToId");
 
                     b.HasIndex("ClassroomId");
 
-                    b.HasIndex("CreatedById");
-
                     b.HasIndex("EquipmentId");
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("CreatedAt", "Id")
+                        .IsDescending();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("CreatedById", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
 
                     b.ToTable("Tickets", null, t =>
                         {

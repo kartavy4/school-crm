@@ -41,6 +41,7 @@ await admin.write('/api/tickets', { ...input, category: 'Unknown' }, 400);
 for (const [field, value] of [['title', ' '], ['description', ' '], ['classroomId', 'bad'], ['equipmentId', 'bad']])
   await admin.write('/api/tickets', { ...input, [field]: value }, 400);
 const accounts = {};
+const createdTickets = {};
 for (const [key, roles] of [['teacher', ['Teacher']], ['manager', ['Manager']], ['teacherManager', ['Teacher', 'Manager']]]) {
   const created = await admin.write('/api/users', { userName: `ticket-${key}-${suffix}`, displayName: `Вымышленный ${key}`, roles }, 201);
   const browser = new Browser(); await browser.login({ userName: created.user.userName, password: created.temporaryPassword });
@@ -53,6 +54,7 @@ for (const [key, roles] of [['teacher', ['Teacher']], ['manager', ['Manager']], 
   else {
     const saved = await browser.write('/api/tickets', { ...input, classroomId: room.id, equipmentId: equipment.id,
       number: 'spoof', createdById: created.user.id, priority: 'Critical', status: 'Closed', assignedToId: created.user.id }, 201);
+    createdTickets[key] = saved;
     assert.match(saved.number, /^IT-[0-9]{6,19}$/); assert.equal(saved.title, input.title.trim()); assert.equal(saved.description, input.description.trim());
     assert.equal(saved.status, 'New'); assert.equal(saved.priority, 'Normal'); assert.equal(saved.classroomNumber, room.number);
     assert.equal(saved.equipmentName, equipment.name); assert.ok(saved.createdAt.endsWith('Z'));
@@ -67,11 +69,50 @@ for (const [key, roles] of [['teacher', ['Teacher']], ['manager', ['Manager']], 
 }
 await admin.write(`/api/equipment/${equipment.id}`, undefined, 409, 'DELETE');
 assert.deepEqual(await admin.request(`/api/equipment/${equipment.id}`, 200), equipment);
-await admin.request('/api/tickets', 405);
+await admin.request('/api/tickets', 200);
 await admin.request('/api/tickets/00000000-0000-0000-0000-000000000001', 404);
 const openapi = await admin.request('/api/openapi/v1.json', 200);
-assert.deepEqual(Object.keys(openapi.paths).filter(path => path.startsWith('/api/tickets')), ['/api/tickets']);
-assert.deepEqual(Object.keys(openapi.paths['/api/tickets']), ['post']);
+assert.deepEqual(Object.keys(openapi.paths['/api/tickets']).sort(), ['get', 'post']);
+for (const kind of ['status', 'priority', 'assignee']) assert.deepEqual(Object.keys(openapi.paths[`/api/tickets/{id}/${kind}`]), ['put']);
+assert.ok(openapi.paths['/api/tickets/{id}'].get); assert.ok(openapi.paths['/api/tickets/assignees'].get);
+const me = await admin.request('/api/auth/me', 200);
+const candidates = await admin.request('/api/tickets/assignees', 200);
+assert.ok(candidates.items.some(person => person.id === me.id));
+assert.ok(candidates.items.every(person => Object.keys(person).sort().join(',') === 'displayName,id'));
+const firstTeacher = new Browser(); await firstTeacher.login(accounts.teacher);
+const secondTeacher = new Browser(); await secondTeacher.login(accounts.teacherManager);
+const manager = new Browser(); await manager.login(accounts.manager);
+await manager.request('/api/tickets', 403); await manager.request(`/api/tickets/${createdTickets.teacher.id}`, 403);
+const own = await firstTeacher.request('/api/tickets?pageSize=100', 200);
+assert.equal(own.totalCount, 7); assert.ok(own.items.every(item => item.author.id !== me.id));
+await secondTeacher.request(`/api/tickets/${createdTickets.teacher.id}`, 404);
+let current = await admin.request(`/api/tickets/${createdTickets.teacher.id}`, 200);
+const original = structuredClone(current);
+assert.equal(current.description, input.description.trim()); assert.ok(Number.isInteger(current.version) && current.version > 0);
+for (const [kind, body] of [['status',{status:'InProgress'}], ['priority',{priority:'High'}], ['assignee',{assignedToId:me.id}]]) {
+  await firstTeacher.write(`/api/tickets/${current.id}/${kind}`, {...body,version:current.version}, 403, 'PUT');
+  await admin.request(`/api/tickets/${current.id}/${kind}`, 400, 'PUT', {...body,version:current.version});
+  const before = current;
+  current = await admin.write(`/api/tickets/${current.id}/${kind}`, {...body,version:current.version}, 200, 'PUT');
+  assert.notEqual(current.version, before.version); assert.ok(current.updatedAt.endsWith('Z'));
+  await admin.write(`/api/tickets/${current.id}/${kind}`, {...body,version:before.version}, 409, 'PUT');
+  const noop = await admin.write(`/api/tickets/${current.id}/${kind}`, {...body,version:current.version}, 200, 'PUT');
+  assert.deepEqual(noop,current);
+}
+assert.equal(current.assignee.id,me.id); assert.equal(current.status,'InProgress'); assert.equal(current.priority,'High');
+assert.deepEqual(await firstTeacher.request(`/api/tickets/${current.id}`,200),current);
+assert.equal(current.number,original.number); assert.equal(current.createdAt,original.createdAt); assert.equal(current.description,original.description);
+const filtered = await admin.request(`/api/tickets?search=${encodeURIComponent(current.number.toLowerCase())}&status=InProgress&category=PrintersScanners&classroomId=${room.id}&pageSize=1`,200);
+assert.equal(filtered.totalCount,1); assert.equal(filtered.items[0].id,current.id);
+await admin.write(`/api/tickets/${current.id}/assignee`, {assignedToId:own.items[0].author.id,version:current.version},409,'PUT');
+current = await admin.write(`/api/tickets/${current.id}/status`,{status:'Resolved',version:current.version},200,'PUT'); assert.ok(current.resolvedAt.endsWith('Z'));
+const resolved = current.resolvedAt;
+current = await admin.write(`/api/tickets/${current.id}/status`,{status:'Closed',version:current.version},200,'PUT'); assert.equal(current.resolvedAt,resolved); assert.ok(current.closedAt.endsWith('Z'));
+current = await admin.write(`/api/tickets/${current.id}/status`,{status:'Waiting',version:current.version},200,'PUT'); assert.equal(current.resolvedAt,null); assert.equal(current.closedAt,null);
+current = await admin.write(`/api/tickets/${current.id}/assignee`,{assignedToId:null,version:current.version},200,'PUT'); assert.equal(current.assignee,null);
+await firstTeacher.write('/api/auth/logout',undefined,204); await firstTeacher.request('/api/tickets',401);
+await secondTeacher.write('/api/auth/logout',undefined,204); await manager.write('/api/auth/logout',undefined,204);
+console.log('PASS Tickets list/detail/ownership/Admin processing/no-op/stale409/candidates/filter/timestamps/Teacher sees updates');
 await writeFile(join(dirname(credentialsPath), 'tickets-browser-credentials.json'), JSON.stringify(accounts), { mode: 0o600 });
-await writeFile(join(dirname(credentialsPath), 'tickets-browser-state.json'), JSON.stringify({ room, equipment }), { mode: 0o600 });
-console.log('PASS Ticket HTTP RBAC/CSRF/validation/no-store/OpenAPI/Equipment DELETE409/no read API/logout');
+await writeFile(join(dirname(credentialsPath), 'tickets-browser-state.json'), JSON.stringify({ room, equipment, createdTickets }), { mode: 0o600 });
+console.log('PASS Ticket HTTP RBAC/CSRF/validation/no-store/OpenAPI/Equipment DELETE409/view+processing/logout');

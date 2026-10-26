@@ -26,6 +26,11 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             table.HasCheckConstraint("CK_Tickets_Priority", "\"Priority\" IN ('Low', 'Normal', 'High', 'Critical')");
         });
         builder.HasKey(t => t.Id);
+        // Npgsql maps a uint row version to PostgreSQL's existing system column xmin.
+        builder.Property<uint>("Version").IsRowVersion();
+        builder.HasIndex(t => t.CreatedById); // Preserve the Stage 4.1 index; this migration is additive.
+        builder.HasIndex(t => new { t.CreatedAt, t.Id }).IsDescending();
+        builder.HasIndex(t => new { t.CreatedById, t.CreatedAt, t.Id }).IsDescending(false, true, true);
         builder.Property(t => t.Number).IsRequired().HasMaxLength(Ticket.NumberMaxLength);
         builder.HasIndex(t => t.Number).IsUnique();
         builder.Property(t => t.Title).IsRequired().HasMaxLength(Ticket.TitleMaxLength);

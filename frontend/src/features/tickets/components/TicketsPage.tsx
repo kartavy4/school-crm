@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { TicketList } from './TicketList';
+import { TicketDetails } from './TicketDetails';
 import { Alert, Button, Card, Descriptions, Space, Typography } from 'antd';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { ticketCategories, ticketPriorities, ticketStatuses, type TicketCreatedResponse } from '../types';
@@ -6,15 +9,23 @@ import { TicketCreateForm } from './TicketCreateForm';
 
 export function TicketsPage() {
   const { data: user } = useCurrentUser();
-  return user && <TicketCreation key={`${user.id}:${user.roles.join(',')}`} teacher={user.roles.includes('Teacher')} />;
+  const { id } = useParams();
+  return user && <TicketsContent key={`${user.id}:${user.roles.join(',')}`} teacher={user.roles.includes('Teacher')} admin={user.roles.includes('Admin')} id={id} />;
 }
-function TicketCreation({ teacher }: { teacher: boolean }) {
+function TicketsContent({ teacher, admin, id }: { teacher: boolean; admin: boolean; id?: string }) {
+  if (!teacher && !admin) return <Alert type="info" showIcon title="Доступ к заявкам не предоставлен. Раздел доступен преподавателям и IT-администраторам." />;
+  if (id) return <TicketDetails key={id} id={id} admin={admin} />;
+  return <Space orientation="vertical" className="page-stack tickets-page" size={24}>
+    <TicketList admin={admin} teacher={teacher} />
+    {teacher && <TicketCreation />}
+  </Space>;
+}
+function TicketCreation() {
   const [created, setCreated] = useState<TicketCreatedResponse | null>(null);
   return <Space orientation="vertical" className="page-stack tickets-page" size={24}>
-    <div className="page-heading"><div><Typography.Title level={2}>Заявки</Typography.Title>
+    <div id="ticket-create" className="page-heading"><div><Typography.Title level={2}>Новое обращение</Typography.Title>
       <Typography.Paragraph type="secondary" className="page-description">Сообщите IT-специалисту о технической проблеме.</Typography.Paragraph></div></div>
-    {!teacher ? <Alert type="info" showIcon title="Создание заявок доступно преподавателям. Просмотр и обработка обращений появятся в следующей итерации." /> :
-      <Card>{created ? <section aria-label="Подтверждение создания заявки">
+    <Card>{created ? <section aria-label="Подтверждение создания заявки">
         <Alert type="success" showIcon title={`Заявка ${created.number} успешно создана. Статус: ${ticketStatuses[created.status]}`} />
         <Descriptions column={1} className="ticket-confirmation" items={[
           { key: 'number', label: 'Номер', children: created.number },
@@ -27,7 +38,7 @@ function TicketCreation({ teacher }: { teacher: boolean }) {
           ...(created.classroomId ? [{ key: 'room', label: 'Кабинет', children: created.classroomNumber }] : []),
           ...(created.equipmentId ? [{ key: 'device', label: 'Оборудование', children: created.equipmentName }] : []),
         ]} />
-        <Button type="primary" onClick={() => setCreated(null)}>Создать ещё заявку</Button>
-      </section> : <TicketCreateForm onCreated={setCreated} />}</Card>}
+        <Space wrap><Button type="primary" onClick={() => setCreated(null)}>Создать ещё заявку</Button><Link to={`/tickets/${created.id}`}>Открыть заявку</Link><a href="#ticket-list">К списку заявок</a></Space>
+      </section> : <TicketCreateForm onCreated={setCreated} />}</Card>
   </Space>;
 }

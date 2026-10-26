@@ -293,6 +293,6 @@ it('aborts mutation on navigation and ignores late success', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Тестовый переход' }));
   expect(signal?.aborted).toBe(true);
   await act(async () => pending.resolve());
-  await screen.findByRole('heading', { name: 'Заявки' });
+  await screen.findByRole('heading', { name: 'Все заявки' });
   expect(screen.queryByText('Кабинет сохранён')).toBeNull();
 });

@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 3.4 — Equipment Maintenance History (Implemented / Pending Independent Code Review)
+**Текущий этап:** 4.2 — Ticket Viewing & Processing (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -324,7 +324,7 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ## 7. Этап 4 — IT Tickets
 
-**Статус:** In Progress — 4.1 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
+**Статус:** In Progress — 4.1 Completed / Accepted; 4.2 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
 
 ### Цель
 
@@ -332,7 +332,9 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ### Итерация 4.1 — Создание заявок
 
-**Implemented / Pending Independent Code Review — 24.10.2026.** Ticket/7 категорий/5 статусов/4 приоритета, PostgreSQL sequence IT-000001/unique/RESTRICT, Teacher+CSRF POST и React form/lookup/confirmation. Финальные 142 unit / 126 PostgreSQL integration / 232 frontend passed, 0 failed/skipped; builds/Compose/HTTP/browser smoke passed. Основная Development migration не применена. Review/приёмка владельцем ожидаются; следующие итерации не начаты.
+**Completed / Accepted — подтверждено владельцем в задании4.2.** Независимый Code Review и
+окончательная приёмка пройдены. Опубликован commit f65ec7a. Исторические результаты реализации
+и обновления Development24.10.2026 — PROJECT_STATE §15–16; старые Pending — история.
 
 - [x] Создать Ticket.
 - [x] Создать категории и статусы.
@@ -346,15 +348,23 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ### Итерация 4.2 — Просмотр и обработка
 
-- [ ] Список заявок.
-- [ ] Карточка заявки.
-- [ ] Фильтрация.
-- [ ] Поиск по номеру и названию.
-- [ ] Серверная пагинация.
-- [ ] Назначение исполнителя.
-- [ ] Изменение статуса.
-- [ ] Изменение приоритета.
-- [ ] Ограничение доступа к чужим заявкам.
+**Implemented / Pending Independent Code Review — 26.10.2026.** Teacher ownership/Admin processing,
+server search/filter/pages, detail, active-Admin assignment, UTC/no-op/xmin 409 и React реализованы.
+Проверки:161 unit/152 PostgreSQL integration/261 frontend,0 failed/skipped; builds/audit0/Compose/
+HTTP/browser passed. Основной Development обновлён26.10.2026 по отдельному поручению владельца
+(backup/migrate/repeat/data preservation/health/HTTP/assets — PROJECT_STATE §18). Review/приёмка ожидаются. История значимых
+изменений/инициатор остаются временным ограничением до 4.3; Stage 4 целиком не завершён.
+
+
+- [x] Список заявок.
+- [x] Карточка заявки.
+- [x] Фильтрация.
+- [x] Поиск по номеру и названию.
+- [x] Серверная пагинация.
+- [x] Назначение исполнителя.
+- [x] Изменение статуса.
+- [x] Изменение приоритета.
+- [x] Ограничение доступа к чужим заявкам.
 
 ### Итерация 4.3 — Комментарии и история
 

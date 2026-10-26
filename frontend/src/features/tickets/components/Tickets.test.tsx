@@ -45,8 +45,8 @@ it.each([['Teacher'], ['Teacher', 'Manager'], ['Admin', 'Teacher']])('shows crea
   for (const label of ['Автор', 'Номер', 'Статус', 'Приоритет', 'Исполнитель', 'Вложения']) expect(screen.queryByLabelText(label)).toBeNull();
   expect(screen.queryByText('У вас пока нет заявок')).toBeNull();
 });
-it.each([['Manager'], ['Admin']])('shows an honest information state for roles %j', async (...roles) => {
-  mock.server.user = { ...testUser, roles }; openApp(); await screen.findByText(/Просмотр и обработка обращений появятся/);
+it.each([['Manager']])('shows an honest information state for roles %j', async (...roles) => {
+  mock.server.user = { ...testUser, roles }; openApp(); await screen.findByText(/Доступ к заявкам не предоставлен/);
   expect(screen.queryByRole('button', { name: 'Отправить заявку' })).toBeNull();
   expect(mock.transport.mock.calls.filter(([config]) => ['/equipment', '/classrooms', '/tickets'].includes(config.url ?? ''))).toHaveLength(0);
 });
@@ -75,10 +75,10 @@ it('creates without optional links, displays the actual server response as plain
   await within(confirmation).findByText('Заявка IT-000847 успешно создана. Статус: Новая');
   expect(within(confirmation).getByText('Обычный')).toBeTruthy();
   expect(within(confirmation).getByText('Описание Проверка <b>text</b>').textContent).toBe('Описание\nПроверка <b>text</b>');
-  expect(confirmation.querySelector('b')).toBeNull(); expect(within(confirmation).queryByRole('link')).toBeNull();
+  expect(confirmation.querySelector('b')).toBeNull(); expect(within(confirmation).getByRole('link', { name: 'Открыть заявку' })).toBeTruthy();
   expect(JSON.parse(posts()[0].data)).toEqual({ title: 'Не работает принтер', description: 'Описание\nПроверка <b>text</b>', category: 'PrintersScanners', classroomId: null, equipmentId: null });
   expect(mock.server.csrfCalls).toBe(1); expect(posts()[0].headers?.['X-CSRF-TOKEN']).toBe('user-csrf');
-  expect(client.getQueriesData({ queryKey: ['tickets'] })).toHaveLength(0);
+  expect(client.getQueriesData({ queryKey: ['tickets', 'list'] })).toHaveLength(1);
   expect(client.getMutationCache().getAll().every(mutation => mutation.state.data === undefined)).toBe(true);
   await userEvent.click(within(confirmation).getByRole('button', { name: 'Создать ещё заявку' }));
   expect((await screen.findByLabelText('Название') as HTMLInputElement).value).toBe('');

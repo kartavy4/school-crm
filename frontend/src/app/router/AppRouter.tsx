@@ -28,6 +28,7 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="tickets" element={<TicketsPage />} />
+          <Route path="tickets/:id" element={<TicketsPage />} />
           <Route path="equipment" element={<EquipmentPage />} />
           <Route path="classrooms" element={<ClassroomsPage />} />
           <Route path="tasks" element={<PlaceholderPage title="Поручения" description="Задания руководителя, приоритеты и сроки выполнения." />} />
