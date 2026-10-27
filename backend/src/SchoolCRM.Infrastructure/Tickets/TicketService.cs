@@ -23,6 +23,7 @@ public sealed partial class TicketService(AppDbContext db) : ITicketService
         var number = await db.Database.SqlQueryRaw<long>("SELECT nextval('\"TicketNumbers\"') AS \"Value\"").SingleAsync(token);
         var ticket = Ticket.Create(number, request.Title, request.Description, request.GetCategory(), authorId, request.ClassroomId, request.EquipmentId);
         db.Tickets.Add(ticket);
+        db.TicketHistoryEntries.Add(TicketHistoryEntry.Created(ticket));
         try
         {
             await db.SaveChangesAsync(token);

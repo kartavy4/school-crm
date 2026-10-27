@@ -10,7 +10,7 @@ export function safeTicketsError(error: unknown): TicketsApiError {
   if (!axios.isAxiosError(error)) return new TicketsApiError(undefined);
   const problem = error.response?.data;
   const fields: Record<string, string[]> = {};
-  for (const field of ['Title', 'Description', 'Category', 'ClassroomId', 'EquipmentId']) {
+  for (const field of ['Title', 'Description', 'Category', 'ClassroomId', 'EquipmentId', 'Text']) {
     const messages: unknown = problem?.errors?.[field];
     if (Array.isArray(messages) && messages.every(message => typeof message === 'string'))
       fields[field[0].toLowerCase() + field.slice(1)] = messages;
@@ -49,5 +49,14 @@ export function ticketUpdateErrorMessage(error: unknown): string {
   if (error.status === 409) return 'Заявка уже была изменена или исполнитель больше недоступен. Обновите данные перед сохранением.';
   if (error.status === 400) return 'Сервер отклонил данные. Проверьте выбранное значение и обновите карточку.';
   if (error.status === 403 && !error.passwordChangeRequired) return 'Обработка заявок доступна только IT-администратору.';
+  return ticketReadErrorMessage(error);
+}
+
+export function ticketCommentErrorMessage(error: unknown): string {
+  if (!(error instanceof TicketsApiError) || error.status === undefined || error.status >= 500)
+    return 'Не удалось подтвердить отправку. Комментарий мог сохраниться. Обновите комментарии и проверьте результат перед повторной отправкой.';
+  if (error.csrf) return 'Не удалось проверить защитный токен. При следующей отправке будет получен новый токен.';
+  if (error.status === 400) return 'Проверьте текст комментария. Сервер отклонил данные.';
+  if (error.status === 409) return 'Заявка или автор больше недоступны. Обновите комментарии перед повторной отправкой.';
   return ticketReadErrorMessage(error);
 }

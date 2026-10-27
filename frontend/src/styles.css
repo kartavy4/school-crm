@@ -105,3 +105,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
 .ticket-processing-fields { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(120px, 1fr) minmax(150px, 2fr) minmax(170px, 1fr); gap: 12px; align-items: center; min-width: 0; }
 .ticket-processing-fields > * { min-width: 0; }
 @media (max-width: 600px) { .ticket-processing-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.ticket-activity-entry {
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 12px;
+  overflow-wrap: anywhere;
+}

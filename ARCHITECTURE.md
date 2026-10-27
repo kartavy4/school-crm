@@ -385,6 +385,24 @@ identity+roles query scope, explicit refresh при409/unknown outcome, без a
 TicketHistoryEntry/инициатор изменений не реализованы до 4.3; это временный пробел требований истории.
 Полные контракты/проверки — PROJECT_STATE §17 и README. Основная Development schema обновлена до4.2 по отдельному поручению26.10.2026 — PROJECT_STATE §18.
 
+Дополнение Stage 4.3: один AppDbContext дополнен TicketComment и TicketHistoryEntry. Комментарии
+append-only через GET/POST, Text Trim 1–4000, автор из Identity, время UTC; Closed допускается,
+Ticket.UpdatedAt/xmin не меняются. GET history — только чтение. Три маршрута наследуют TicketReader;
+Teacher ownership до чтения/сохранения, Admin все, Manager-only403, чужая404.
+History хранит enum EventType и nullable типизированные old/new status/priority/assignee IDs:
+Created, StatusChanged, PriorityChanged, AssigneeChanged, Closed. Закрытие даёт одно событие.
+Create/processing добавляют историю в тот же SaveChanges/транзакцию. No-op и stale409 не оставляют
+событий; прежние xmin/candidate locks сохранены. Public history write API нет.
+Миграция20261026120215_TicketCommentsAndHistory создаёт две таблицы, шесть RESTRICT FK
+(включая прежнего/нового исполнителя), checks формы события, timestamptz, длины и шесть индексов.
+Страницы1/20, максимум100, page≤1000000; CreatedAt DESC,Id DESC; DTO JOIN без N+1.
+Person — только id/displayName. Имена текущие, стабильные IDs сохраняются; UI это объясняет.
+Старым Ticket история задним числом не создаётся. Изменение Equipment/Classroom не реализовано,
+поэтому таких событий нет. React comments/history keys содержат id/page/pageSize/identity scope;
+processing invalidation Tickets включает history, comment invalidation только данный Ticket/comments.
+Основная Development БД обновлена до4.3 по отдельному поручению владельца27.10.2026;
+backup/данные/sequence/xmin/keys/volumes и HTTP/assets проверены — PROJECT_STATE §21.
+
 ### 6.4. Tasks
 
 Назначение:
@@ -787,7 +805,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage 4.2 — Ticket Viewing & Processing (Implemented / Pending Independent Code Review,26.10.2026). Stage 4.1 принят владельцем в задании 4.2. Основной архитектурный подход сохранён.
+Текущий этап: Stage 4.3 — Ticket Comments & History (Implemented / Pending Independent Code Review,26.10.2026). Stage 4.2 принят владельцем в задании 4.3. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 

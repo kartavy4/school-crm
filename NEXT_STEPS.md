@@ -1,51 +1,54 @@
 # SchoolCRM — Next Steps
 
-**Дата:** 26.10.2026
-**Текущий этап:** Stage 4.2 — Implemented / Pending Independent Code Review
-**Последний принятый этап:** Stage 4.1 — Completed / Accepted по подтверждению владельца в задании 4.2.
+**Дата:** 27.10.2026
+**Текущий этап:** Stage 4.3 — Implemented / Pending Independent Code Review
+**Последний принятый этап:** Stage 4.2 — Completed / Accepted по подтверждению владельца в задании 4.3; опубликованный commit `ac603cb`.
 
 ## Следующее действие владельца
 
-1. Передать ZIP на независимый Code Review Stage 4.2: ownership до Count/projection, Admin policy/CSRF,
-   строгие DTO/enum/version, xmin UPDATE predicate/no-op и409, assignment user+membership locks,
-   additive migration/старые данные/sequence, identity-scoped cache/abort/unknown outcome.
-2. Пройти checklist README «Просмотр и обработка — Stage 4.2» в disposable fixture: Teacher create/list/
-   detail/чужой404, Admin assign/status/priority, multi-role и Manager restriction, две вкладки409,
-   explicit refresh, network/двойной submit/CSRF, reload/logout/identity,320×760/1280×800 и регрессии.
-3. Принять результат либо вернуть конкретные замечания. Stage 4.2 не объявлен Completed/Accepted.
-4. Основной Development обновлён до Stage 4.2 по отдельному поручению владельца26.10.2026:
-   http://localhost:8080/tickets; прежнюю вкладку обновить ⌘⇧R. Backup/migrate/repeat/11 tables+
-   sequence/volumes/keys/health/HTTP/assets проверены — PROJECT_STATE §18. Рабочие учётные записи
-   и бизнес-данные не менялись. Развёртывание не заменяет независимый review и приёмку.
-5. Владелец26.10.2026 прямо разрешил commit/publish текущего Stage4.2 в kartavy4/school-crm, main:
-   `feat: add secure ticket viewing and processing`. Независимый review/приёмка остаются ожидаемыми.
-   Подробности разрешения — PROJECT_STATE §19; Stage4.3 не начинать.
-6. Следующий план ROADMAP — **Stage 4.3 «Комментарии и история»**, включая TicketHistoryEntry.
-   Его реализация не начата и автоматически не разрешена.
+1. Повторно проверить точечное исправление Medium после независимого Code Review: unknown POST
+   с page2 теперь требует успешной загрузки page1 перед снятием блокировки повторной отправки.
+   Изменения и регрессионные проверки — PROJECT_STATE §22. Stage4.3 ещё не принят владельцем.
+2. Пройти checklist README «Комментарии и история — Stage 4.3» в disposable fixture:
+   Teacher create → Admin InProgress/comment → Teacher reply → Admin Closed;
+   foreign Teacher404/Manager403, logout/identity, old empty history, server pages и оба viewport.
+3. Принять результат либо вернуть конкретные замечания. Stage 4.3 ещё не Completed / Accepted.
+4. Основная Development БД и localhost:8080 обновлены до Stage 4.3 по отдельному поручению
+   владельца27.10.2026: backup, migrate/repeat, прежние данные/sequence/xmin/keys/volumes, health,
+   HTTP/OpenAPI/current assets проверены — PROJECT_STATE §21. Открыть /tickets и обновить вкладку
+   (⌘⇧R). Рабочие аккаунты/бизнес-записи не менялись. Deployment не заменяет review и приёмку.
+   Последнее исправление Medium пока только в исходниках: основной web и прежний review ZIP
+   этим заданием не обновлялись.
+5. Владелец27.10.2026 отдельно разрешил commit и публикацию текущего Stage4.3 с исправлением
+   Medium в kartavy4/school-crm,main: `feat: add ticket comments and change history`.
+   Это не подтверждение повторного review/приёмки; подробности — PROJECT_STATE §23.
+6. Следующий план ROADMAP — **Stage 4.4 — Attachments**. Он не начат и автоматически не разрешён.
 
 ## Реализовано и проверено
 
-GET list/detail, Teacher ownership/Admin all, server search/filter/page, safe Person DTO;
-Admin-only PUT status/priority/assignee и paginated active-Admin candidates; UTC completion rules,
-no-op и xmin concurrency409; атомарная eligibility check с блокировками user/membership.
-React list/detail/прежняя Teacher form, reloadable route, scoped query keys/abort/invalidation,
-fresh CSRF/submit guard/no retries/explicit refresh при409 и unknown outcome.
-Аддитивная migration20261026071737_TicketProcessing: только два индекса, прежний author index
-сохранён, xmin системный. Upgrade4.1/repeat/model/старые данные/sequence проверены.
+TicketComment: append-only plain text1–4000, текущая Identity/UTC, comments GET/POST и server pages.
+TicketHistoryEntry: Created/StatusChanged/PriorityChanged/AssigneeChanged/Closed, typed old/new values,
+текущие имена со стабильными IDs. Teacher только свои, Admin все; Manager-only403, foreign404.
+История и Ticket атомарны; no-op/stale409 без событий. Comment не меняет Ticket UpdatedAt/xmin.
+Аддитивная migration20261026120215_TicketCommentsAndHistory: две таблицы, шесть RESTRICT FK,
+шесть индексов, DB checks/длины/timestamptz. Старые migrations/данные/sequence не изменяются.
+React: две секции, страницы/русские события/plain text/local dates, fresh CSRF/abort/no retries,
+сохранение draft при ошибке, unknown outcome требует успешного refresh до повторного submit.
+Processing invalidation Tickets включает history; comment invalidation только данная comments query.
 
-Финальные проверки:161 unit +152 настоящих PostgreSQL integration +261 frontend passed,
-0 failed/skipped; locked restore/build/typecheck/npm ci/build/audit0/Compose config/build passed.
-Disposable health, общий/Tickets/Equipment+Maintenance/Classrooms/Users HTTP и реальный browser passed.
-Детали первых исправленных failures, SQL, security/concurrency и browser — PROJECT_STATE §17.
+Исходные проверки Stage4.3:175 unit +168 PostgreSQL integration +283 frontend passed,
+0 failed/skipped. Restore/build/model/npm ci/typecheck/build/audit0/Compose config/build passed.
+Общий/Tickets/Equipment+Maintenance/Classrooms HTTP и реальный browser через disposable Caddy passed.
+Первичные failures и повторные прогоны честно описаны в PROJECT_STATE §20.
+После исправления Medium:22 focused /285 полных frontend tests passed,0 failed/skipped;
+typecheck/production build passed — §22. Backend не перезапускался, его код не менялся.
 
 ## Ограничения
 
-TicketHistoryEntry/фиксация инициатора и комментарии — только 4.3, вложения —4.4. Stage 4.2 не является
-полной реализацией требований истории. Нет notifications/SLA/dashboard/редактирования исходных полей.
-Independent review/приёмка 4.2, рабочий login владельца, Production TLS/
-сертификаты/firewall/сеть/нагрузка/full restore — Not Verified. Offset не snapshot; ILIKE substring
-может сканировать таблицу; abort не гарантирует отмену принятой операции; exactly-once не добавлен.
-Vite chunk/fsevents warnings сохранены. Исходный/текущий main HEAD f65ec7a, index не менялся.
-
-История4.1 и обновления Development24.10 с backup/migrate/repeat/сохранностью данных — PROJECT_STATE
-§15–16 и CHATGPT_HANDOFF §22–23. Прежние Pending4.1 — исторические, приёмка теперь подтверждена.
+События старых Ticket задним числом не восстанавливаются. Связанное оборудование/кабинет нельзя
+редактировать через Tickets API, поэтому история таких изменений пока не возникает. DisplayName —
+текущее имя, не исторический снимок. Offset pages не snapshot; exactly-once не добавлен, перед
+ручным повтором POST после неизвестного результата нужно проверить обновлённые комментарии.
+Нет attachments/notifications/SLA/dashboard/новых ролей/редактирования исходных полей.
+Приёмка4.3, рабочий login владельца, Production TLS/firewall/сеть/нагрузка/full backup restore —
+Not Verified. Прежние Vite chunk и fsevents warnings сохранены.

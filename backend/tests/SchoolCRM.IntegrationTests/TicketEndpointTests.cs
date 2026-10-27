@@ -259,7 +259,7 @@ public sealed class TicketEndpointTests
         var before = await SnapshotAsync(database.ConnectionString);
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
         Assert.Equal(before, await SnapshotAsync(database.ConnectionString)); Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(8, (await db.Database.GetAppliedMigrationsAsync()).Count());
         (await PostAsync(admin, Input with { ClassroomId = room.Id, EquipmentId = device.Id })).EnsureSuccessStatusCode();
         (await PostAsync(admin, Input)).EnsureSuccessStatusCode();
         var tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Number).ToListAsync();

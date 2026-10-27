@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { apiClient } from '../api/client';
 import { httpError, testUser } from './authServer';
 import { mockEquipmentServer } from './equipmentServer';
-import type { TicketCreatedResponse, TicketDetail, TicketPerson } from '../features/tickets/types';
+import type { TicketCreatedResponse, TicketDetail, TicketPerson, TicketComment, TicketHistoryEntry } from '../features/tickets/types';
 
 export const testTicket: TicketDetail = {
   id: 'ticket-42', number: 'IT-000042', title: 'Принтер с ошибкой', description: 'Проверка <script>text</script>\nВторая строка',
@@ -14,7 +14,7 @@ export const testTicket: TicketDetail = {
 };
 export function mockTicketsServer() {
   const existing = mockEquipmentServer();
-  const tickets = { error: null as unknown, readError: null as unknown, updateError: null as unknown, status: 201, number: 'IT-000847', created: [] as TicketCreatedResponse[], items: [] as TicketDetail[],
+  const tickets = { comments: [] as (TicketComment & { ticketId: string })[], history: [] as (TicketHistoryEntry & { ticketId: string })[], commentError: null as unknown, activityError: null as unknown, beforeComment: null as ((config: AxiosRequestConfig) => Promise<void>) | null, error: null as unknown, readError: null as unknown, updateError: null as unknown, status: 201, number: 'IT-000847', created: [] as TicketCreatedResponse[], items: [] as TicketDetail[],
     candidates: [{ id: testUser.id, displayName: 'IT-администратор' }, { id: 'admin-2', displayName: 'Второй администратор' }] as TicketPerson[],
     beforeRequest: null as ((config: AxiosRequestConfig) => Promise<void>) | null,
     beforeRead: null as ((config: AxiosRequestConfig) => Promise<void>) | null,
@@ -33,6 +33,14 @@ export function mockTicketsServer() {
         return response({ items: all.slice((params.page - 1) * params.pageSize, params.page * params.pageSize), ...params, totalCount: all.length });
       }
       const visible = tickets.items.filter(ticket => user.roles.includes('Admin') || ticket.author.id === user.id);
+      const activity = config.url?.match(/^\/tickets\/(.+)\/(comments|history)$/);
+      if (activity) {
+        if (!visible.some(t => t.id === activity[1])) throw httpError(404);
+        if (tickets.activityError) throw tickets.activityError;
+        const params = config.params;
+        const all = (activity[2] === 'comments' ? tickets.comments : tickets.history).filter(entry => entry.ticketId === activity[1]);
+        return response({ items: all.slice((params.page - 1) * params.pageSize, params.page * params.pageSize), ...params, totalCount: all.length });
+      }
       if (config.url !== '/tickets') {
         const found = visible.find(ticket => config.url === `/tickets/${ticket.id}`); if (!found) throw httpError(404); return response({ ...found });
       }
@@ -45,11 +53,25 @@ export function mockTicketsServer() {
       await tickets.beforeUpdate?.(config); if (tickets.updateError) throw tickets.updateError;
       const ticket = tickets.items.find(t => config.url?.startsWith(`/tickets/${t.id}/`)); if (!ticket) throw httpError(404);
       const body = JSON.parse(config.data); if (body.version !== ticket.version) throw httpError(409);
+      tickets.history.unshift({ id: `history-${tickets.history.length}`, ticketId: ticket.id, eventType: config.url.endsWith('/status') ? (body.status === 'Closed' ? 'Closed' : 'StatusChanged') : config.url.endsWith('/priority') ? 'PriorityChanged' : 'AssigneeChanged',
+        actor: { id: user.id, displayName: user.displayName }, createdAt: '2026-10-26T09:00:00Z',
+        oldStatus: config.url.endsWith('/status') ? ticket.status : null, newStatus: body.status ?? null,
+        oldPriority: config.url.endsWith('/priority') ? ticket.priority : null, newPriority: body.priority ?? null,
+        oldAssignee: config.url.endsWith('/assignee') ? ticket.assignee : null, newAssignee: tickets.candidates.find(p => p.id === body.assignedToId) ?? null });
       if (config.url.endsWith('/status')) ticket.status = body.status;
       if (config.url.endsWith('/priority')) ticket.priority = body.priority;
       if (config.url.endsWith('/assignee')) ticket.assignee = tickets.candidates.find(p => p.id === body.assignedToId) ?? null;
       ticket.version++; ticket.updatedAt = '2026-10-26T09:00:00Z';
       return response({ ...ticket });
+    }
+    if (config.url?.endsWith('/comments')) {
+      if (!user.roles.some(role => role === 'Teacher' || role === 'Admin')) throw httpError(403);
+      const ticket = tickets.items.find(t => config.url === `/tickets/${t.id}/comments` && (user.roles.includes('Admin') || t.author.id === user.id));
+      if (!ticket) throw httpError(404);
+      await tickets.beforeComment?.(config); if (tickets.commentError) throw tickets.commentError;
+      const body = JSON.parse(config.data);
+      const comment = { id: `comment-${tickets.comments.length}`, ticketId: ticket.id, text: body.text.trim(), author: { id: user.id, displayName: user.displayName }, createdAt: '2026-10-26T09:00:00Z' };
+      tickets.comments.unshift(comment); return response(comment,201);
     }
     if (!user.roles.includes('Teacher')) throw httpError(403);
     await tickets.beforeRequest?.(config); if (tickets.error) throw tickets.error;

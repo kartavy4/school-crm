@@ -110,6 +110,34 @@ const resolved = current.resolvedAt;
 current = await admin.write(`/api/tickets/${current.id}/status`,{status:'Closed',version:current.version},200,'PUT'); assert.equal(current.resolvedAt,resolved); assert.ok(current.closedAt.endsWith('Z'));
 current = await admin.write(`/api/tickets/${current.id}/status`,{status:'Waiting',version:current.version},200,'PUT'); assert.equal(current.resolvedAt,null); assert.equal(current.closedAt,null);
 current = await admin.write(`/api/tickets/${current.id}/assignee`,{assignedToId:null,version:current.version},200,'PUT'); assert.equal(current.assignee,null);
+// Stage 4.3: actor, append-only comments, typed history and ownership through real Caddy.
+const activityPath = `/api/tickets/${current.id}`;
+let history = await firstTeacher.request(`${activityPath}/history`,200);
+assert.equal(history.totalCount,8); assert.equal(history.items.filter(h=>h.eventType==='Created').length,1);
+assert.equal(history.items.filter(h=>h.eventType==='Closed').length,1);
+assert.ok(history.items.filter(h=>h.eventType!=='Created').every(h=>h.actor.id===me.id));
+assert.ok(history.items.some(h=>h.eventType==='AssigneeChanged' && h.newAssignee?.displayName===me.displayName));
+current = await admin.write(`${activityPath}/status`,{status:'Closed',version:current.version},200,'PUT');
+const beforeComments = structuredClone(current);
+for (const kind of ['comments','history']) {
+  await secondTeacher.request(`${activityPath}/${kind}`,404);
+  await manager.request(`${activityPath}/${kind}`,403);
+  await new Browser().request(`${activityPath}/${kind}`,401);
+}
+await secondTeacher.write(`${activityPath}/comments`,{text:'forbidden'},404);
+await manager.write(`${activityPath}/comments`,{text:'forbidden'},403);
+await admin.request(`${activityPath}/comments`,400,'POST',{text:'missing csrf'});
+await admin.write(`${activityPath}/comments`,{text:'   '},400);
+const reply = await admin.write(`${activityPath}/comments`,{text:'  Ответ IT <b>plain</b>\nВторая строка  ',authorId:own.items[0].author.id,createdAt:'2000-01-01T00:00:00Z'},201);
+assert.equal(reply.author.id,me.id); assert.equal(reply.text,'Ответ IT <b>plain</b>\nВторая строка'); assert.ok(reply.createdAt.endsWith('Z'));
+const answer = await firstTeacher.write(`${activityPath}/comments`,{text:'Ответ преподавателя'},201);
+const comments = await admin.request(`${activityPath}/comments?pageSize=1`,200);
+assert.equal(comments.totalCount,2); assert.equal(comments.items[0].id,answer.id);
+assert.deepEqual(await admin.request(activityPath,200),beforeComments);
+history = await firstTeacher.request(`${activityPath}/history`,200); assert.equal(history.totalCount,9);
+assert.deepEqual(Object.keys(openapi.paths['/api/tickets/{id}/comments']).sort(),['get','post']);
+assert.deepEqual(Object.keys(openapi.paths['/api/tickets/{id}/history']),['get']);
+console.log('PASS Ticket comments/history/actor/Closed append/ownership/pagination/unchanged xmin/no-op event count/OpenAPI');
 await firstTeacher.write('/api/auth/logout',undefined,204); await firstTeacher.request('/api/tickets',401);
 await secondTeacher.write('/api/auth/logout',undefined,204); await manager.write('/api/auth/logout',undefined,204);
 console.log('PASS Tickets list/detail/ownership/Admin processing/no-op/stale409/candidates/filter/timestamps/Teacher sees updates');

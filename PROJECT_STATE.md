@@ -2,10 +2,10 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 4.2 — Ticket Viewing & Processing: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 4.3 — Ticket Comments & History: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 26.10.2026
+**Дата:** 27.10.2026
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -19,6 +19,8 @@
 **Stage 4.1:** Completed / Accepted — независимый Code Review и окончательная приёмка подтверждены
 владельцем в задании 4.2. Опубликованный commit `f65ec7a`. Старые Pending/Not Verified в §15–16
 описывают историю; актуальный результат 4.2 — §17. Stage 4 целиком не принят.
+
+**Stage 4.2:** Completed / Accepted — независимый статический Code Review без блокирующих замечаний, приёмка и commit подтверждены владельцем в задании 4.3. Commit `ac603cb` опубликован; GitHub compare с main identical, ahead/behind 0. Старые Pending ниже — история.
 
 ## 1. Область и история
 
@@ -1610,3 +1612,338 @@ Stage4.3 не разрешён и не начат.
 Операционные backup/снимки/ключи/реквизиты находятся вне репозитория и не включаются в commit.
 Публикация выполняется через подключённый GitHub: обычный Git CLI не получил HTTPS credentials.
 Используется один коммит поверх f65ec7a и только fast-forward обновление main, без force/reset/clean.
+
+
+## 20. Stage 4.3 — Ticket Comments & History, 26.10.2026
+
+**Implemented / Pending Independent Code Review.** Приёмка владельцем ещё не выполнена.
+Stage 4.2 Completed / Accepted по прямому подтверждению владельца в этом задании. Предыдущие
+Pending/«4.3 не начат» в §17–19 сохраняют историческое состояние, не являются текущим запретом.
+
+### Исходное состояние / пределы работы
+
+Чистое дерево, ветка main, HEAD и локальный origin/main
+`ac603cbb8b1e20ff15bbffbe44e828c158062091`, `feat: add secure ticket viewing and processing`.
+GitHub compare ac603cb→main подтвердил identical, ahead/behind0; неопубликованных коммитов нет.
+Исходный код подтверждает Stage4.2; документы отставали в статусах review/приёмки.
+Сохранён modular monolith/один AppDbContext/существующие роли и auth. Новых зависимостей нет.
+AGENTS/REQUIREMENTS, старые migrations и lockfiles не менялись. Stage4.4 не начат.
+Основной localhost:8080, Development БД, users/passwords/roles/Tickets/sequence/keys/volumes
+не изменялись. Сборка новых образов не обновляла работающие основные контейнеры.
+Все бизнес-записи, migrations и проверки изменений — только вымышленные disposable fixture.
+
+### Domain / таблицы / миграция
+
+TicketComment: Guid Id/TicketId/AuthorId, Text, UTC DateTime CreatedAt; private setters/Create,
+без Update/Delete. Text Trim1–4000, Unicode/HTML как текст/CR LF TAB; NUL/прочие controls запрещены.
+Закрытая заявка допускает комментарий без изменения обработки/UpdatedAt/xmin.
+
+TicketHistoryEntry: private setters и ограниченные factories Created/StatusChanged/PriorityChanged/
+AssigneeChanged. EventType Created/StatusChanged/PriorityChanged/AssigneeChanged/Closed;
+nullable typed OldStatus/NewStatus, OldPriority/NewPriority, OldAssigneeId/NewAssigneeId.
+Guid ActorId/TicketId/Id и UTC CreatedAt. Factory возвращает null для no-op; Closed выделяется
+в одно событие, reopen — StatusChanged. Произвольного OldValue/NewValue/JSON payload нет.
+Domain не зависит от EF/Identity. ActorId формируется endpoint из ClaimsPrincipal, а не JSON.
+
+Миграция `20261026120215_TicketCommentsAndHistory` поверх4.2 создаёт только две таблицы.
+PK/required/max lengths/timestamptz; check непустого Comment.Text и согласованности типа/old/new
+history values, explicit string enum storage. Все шесть FK — RESTRICT: comments Ticket/Author,
+history Ticket/Actor/OldAssignee/NewAssignee. Шесть индексов: comments AuthorId и
+(TicketId ASC,CreatedAt DESC,Id DESC); history ActorId/OldAssigneeId/NewAssigneeId и тот же composite.
+Старый snapshot только дополнен и детерминированно переупорядочил объявление прежнего author index;
+DDL не удаляет/не пересоздаёт прежних объектов. TicketNumbers не затрагивается.
+Upgrade со схемы4.2/repeat/model false/старые11 таблиц/sequence/ключи и прежние tickets проверены.
+Старым tickets миграция не создаёт фиктивную историю. Новый POST Ticket всегда создаёт Created.
+
+### API / ownership / сохранение
+
+Добавлены GET/POST `/api/tickets/{id}/comments` и GET `/api/tickets/{id}/history`.
+Comment POST принимает только Text, возвращает201 persisted DTO без ложного Location.
+DTO comment: id,text,author{id,displayName},createdAt. DTO history: id,eventType,actor{id,displayName},
+createdAt,oldStatus/newStatus,oldPriority/newPriority,oldAssignee/newAssignee (Person либо null).
+Current DisplayName, включая отключённых сотрудников, берётся JOIN; stable IDs хранятся в истории.
+Это не immutable name snapshot; UI/README явно это объясняют. Identity secrets не выдаются.
+
+GET envelope items/page/pageSize/totalCount; defaults1/20, page1–1000000, size1–100;
+CreatedAt DESC,Id DESC, AsNoTracking/DTO JOIN/Count/Skip/Take/async CancellationToken, без N+1.
+Service делает три запроса независимо от размера страницы: ownership existence, count, page.
+Teacher/Teacher+Manager только CreatedById своей заявки. Admin, также Admin+Teacher/Admin+Manager,
+читает/комментирует все. Manager-only403, anonymous401, foreign/missing404. Ownership проверяется
+до содержимого/валидации comment. Public history writes и comment update/delete отсутствуют.
+POST использует прежний CsrfValidationFilter, session guards/IsActive/stamp/MustChangePassword,
+no-store/Production HTTPS наследуются от Tickets. Только известные comment FK races дают409,
+остальные database errors остаются безопасным500. Ошибки параметров/текста400.
+
+Ticket.Create + Created сохраняются одной SaveChanges/автоматической EF transaction.
+Processing сохраняет Ticket и одну history entry одним SaveChanges внутри прежней транзакции.
+Предыдущие значения читаются до domain operation; history создаётся только при реальном изменении.
+При DbUpdateConcurrencyException транзакция откатывает также событие, endpoint отдаёт409.
+Прежний xmin UPDATE predicate/return version и FOR SHARE no-op version check сохранены.
+No-op не создаёт историю/UpdatedAt/xmin, но stale no-op по-прежнему409. Assignment active Admin
+с прежними FOR UPDATE пользователя/FOR SHARE membership/role не изменён. Comment INSERT вообще
+не обновляет Tickets. History DB failure намеренно вызван check constraint: обновление Ticket
+откатилось; failed Created также не оставил ни Ticket, ни event. Два одновременных изменения
+одной version дали один успех/одно событие и один409/без события; Ticket соответствует истории.
+
+### React / безопасность
+
+Карточка получила отдельные TicketComments и TicketHistory, без глобального модуля/новых библиотек.
+Русский UX/enum labels/current names/local dates/plain multiline text, loading/empty/error/retry,
+независимые server pages. Empty old history честно объясняет, что ранние события могли не сохраняться.
+Ant TextArea4000/валидация/submit guard/loading, очистка только после201, первая страница после success.
+Query keys tickets/comments/id/page/pageSize/identity-scope и tickets/history/id/page/pageSize/scope;
+scope использует прежний user id+roles+password flag. GET AbortSignal, late response/session guards,
+mutation result void, gcTime0, retry:false. Данные не записываются в persistent storage.
+Comment success инвалидирует только comments данной заявки; processing root invalidation Tickets
+включает history queries (проверено отдельным frontend test). Нет несвязанных module invalidations.
+
+400/403/404/409/429/5xx отображаются безопасно. Error не очищает draft; неизвестный результат/5xx/409
+блокирует повтор до успешного явного refresh списка. Комментарий мог сохраниться; автоматического
+POST retry нет. Если refresh тоже failed, блокировка сохраняется. Свежий CSRF перед каждым POST.
+401 очищает private cache/ведёт login, ordinary403 сохраняет identity, password_change_required
+использует прежний механизм. Logout/смена identity/unmount отменяют запросы и отсекают late success.
+
+### Фактические финальные проверки
+
+| Проверка | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| dotnet restore backend/SchoolCRM.slnx --locked-mode | успешно |0|0|
+| dotnet tool restore; generation migration с design-only подключением | успешно |0|0|
+| dotnet build backend/SchoolCRM.slnx --no-restore | 0 warnings/errors |0|0|
+| dotnet test backend/tests/SchoolCRM.UnitTests --no-build |175|0|0|
+| node scripts/test-backend.mjs, Release/Docker unit |175|0|0|
+| тот же harness, настоящая disposable PostgreSQL integration |168|0|0|
+| upgrade4.2/repeat/model/11 старых таблиц/sequence/keys/xmin/FK/index/check | успешно |0|0|
+| dotnet ef migrations has-pending-model-changes (design-only) | false |0|0|
+| npm --prefix frontend ci; run typecheck | успешно, lockfile сохранён |0|0|
+| npm --prefix frontend test, финальный под caffeinate -i |283|0|0|
+| npm --prefix frontend run build; npm audit | успешно,0 vulnerabilities |0|0|
+| docker compose config --quiet; docker compose build | успешно |0|0|
+| auth-browser-environment.mjs, отдельные tmpfs DB/keys/API/Caddy | healthy |0|0|
+| fixture smoke.mjs / smoke-equipment.mjs / smoke-classrooms.mjs | успешно |0|0|
+| fixture smoke-tickets.mjs с4.3 | успешно |0|0|
+| настоящий browser/Caddy,320×760/1280×800 | успешно |0|0|
+| node --check smoke-tickets; git diff --check | успешно |0|0|
+
+Новые14 unit +16 PostgreSQL integration +22 frontend cases добавлены; прежние наборы сохранены.
+Матрица ролей/ownership/anonymous/disabled/revoked/password, CSRF missing/invalid/foreign,
+validation/allowlist/server identity+UTC/HTML/multiline/parallel append/unchanged Closed xmin,
+typed history/actor/names/no-op/409/rollback/pagination/SQL без N+1 и migration проверены.
+Старые migration-count assertions в4 файлах изменены7→8, direct service tests передают actorId.
+
+Первые неуспешные прогоны не считаются Passed:
+- Новый UI набор19/20: тест ожидал неверный заголовок прежней password-change формы. Исправлен
+  selector, production auth не менялся. Первые build warnings nullable filename в тесте устранены.
+- Первый DB harness175 unit passed,165 integration passed/3 failed: snapshot ошибочно читал sequence
+  через row_to_json(composite), два прежних tests ожидали7 migrations. Исправлены scalar last_value/
+  is_called и count8; финальный168/168. Остальных failures не было.
+- Прежний frontend suite261/261 passed до новых tests. Следующий281-case run имел2 прежних Users
+  timeouts при одновременных сборках. Полный283-case run затем имел5 failures при огромной задержке
+  таймеров (~632s у двух tests); итог278/283, не Passed. Финальный обычный npm test с временным
+  `caffeinate -i` (только предотвращение idle sleep на время процесса) прошёл283/283 за63.07s.
+  Test timeouts/maxWorkers2/config не менялись, production logic под tests не подстраивалась.
+- Браузерный waitFor предупреждения сети однажды истёк раньше появления баннера; следующая AX
+  проверка подтвердила ожидаемый banner/disabled submit/сохранённый draft, затем unpause+refresh
+  восстановили форму. Это не API/test-suite failure и не фиктивный Passed ожидания.
+
+Прежние fsevents install-scripts и Vite chunk warnings сохранены (JS1415.76kB/gzip441.59kB).
+Dependency major/minor upgrades не выполнялись.
+
+### HTTP / browser / очистка
+
+Smoke через Caddy проверил прежние Tickets create/list/detail/processing/CSRF/409/кандидатов и4.3:
+Created/actor/типизированные old/new/Closed/no-op event count, comment append при Closed,
+HTML/multiline/server author/UTC, pages/total/unchanged Ticket xmin, ownership404/403/401/OpenAPI.
+Equipment+Maintenance/Classrooms regression passed на свежей fixture в правильном порядке.
+Users create/required-password/new login/logout/RBAC проверены этими HTTP smoke, полный Users
+profile/roles/disable/enable/reset lifecycle — прежними PostgreSQL integration tests; отдельного
+нового HTTP reset-password runner не добавлено.
+
+Реальный браузер: pure Teacher создал IT-000001; Created появился. Admin InProgress создал одно
+событие и написал multiline HTML plain text. Teacher после logout/login увидел status/history/
+comment и ответил. Admin увидел ответ и закрыл заявку: одно Closed. Teacher+Manager чужой detail404,
+в том числе reload; DOM не содержит прежних comments/history. Manager-only restricted.
+320×760 и1280×800: document.scrollWidth=viewport, проверены comments/form/history;
+в comment DOM0 b/script nodes. Screenshot PNG сохранены вне Git в visualizations текущего чата.
+Pause только disposable API дал unknown outcome/draft/disabled submit; unpause+explicit refresh
+сохранили draft и вернули возможность отправки. POST повторно не нажимался. Browser error logs пусты;
+known fictional fixture passwords в API logs не найдены. Основные сервисы остались running/healthy.
+
+Временные ресурсы/credentials удалены штатным SIGINT fixture, без down-v и без основных volumes.
+Browser tab закрыт, viewport reset выполнен. Основная БД остаётся4.2; миграция4.3 не применялась.
+
+### Ограничения / ручная приёмка / Git
+
+Нет истории до4.3 и synthetic backfill. Изменение связанных Equipment/Classroom не поддерживается
+Tickets API, поэтому таких событий нет. Имена текущие, stable participant IDs сохранены.
+Append-only гарантируется Domain/поддерживаемым API; произвольные прямые DBA writes не запрещаются
+отдельными triggers. Offset pagination не snapshot. Нет exactly-once/idempotency: потеря ответа
+может скрыть успешный INSERT, сначала refresh, затем осознанный повтор. Abort не отменяет принятое
+сервером действие. Production TLS/сертификаты/firewall/сеть/нагрузка/full restore/рабочий login
+владельца и независимая приёмка4.3 — Not Verified. Attachments4.4 не начаты.
+
+Ручной checklist — README «Комментарии и история — Stage4.3»,10 пунктов. Следующее действие —
+передать ZIP исходников на независимый review, затем решение владельца. Архив автоматически не
+создавался: текущее задание просит реализацию и отчёт. Предлагаемый commit после приёмки:
+`feat: add ticket comments and change history`.
+
+Итоговая ветка main, HEAD `ac603cbb8b1e20ff15bbffbe44e828c158062091`; commit/push/reset/clean/
+переключение ветки не выполнялись. Все изменения unstaged; новые файлы не добавлены в index.
+Полный список изменённых/новых файлов:
+
+```text
+ARCHITECTURE.md
+CHATGPT_HANDOFF.md
+NEXT_STEPS.md
+PROJECT_STATE.md
+README.md
+ROADMAP.md
+backend/src/SchoolCRM.Api/Tickets/TicketEndpoints.cs
+backend/src/SchoolCRM.Application/Tickets/TicketContracts.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/AppDbContext.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+backend/src/SchoolCRM.Infrastructure/Tickets/TicketProcessingService.cs
+backend/src/SchoolCRM.Infrastructure/Tickets/TicketService.cs
+backend/tests/SchoolCRM.IntegrationTests/MaintenanceEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/TicketEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/TicketProcessingEndpointTests.cs
+backend/tests/SchoolCRM.IntegrationTests/UserManagementEndpointTests.cs
+frontend/src/features/tickets/api/errors.ts
+frontend/src/features/tickets/api/tickets.ts
+frontend/src/features/tickets/components/TicketDetails.tsx
+frontend/src/features/tickets/hooks/useTickets.ts
+frontend/src/features/tickets/types.ts
+frontend/src/styles.css
+frontend/src/test/ticketsServer.ts
+scripts/smoke-tickets.mjs
+backend/src/SchoolCRM.Api/Tickets/TicketActivityEndpoints.cs
+backend/src/SchoolCRM.Application/Tickets/TicketActivityContracts.cs
+backend/src/SchoolCRM.Domain/Tickets/TicketComment.cs
+backend/src/SchoolCRM.Domain/Tickets/TicketHistoryEntry.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/TicketCommentConfiguration.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/TicketHistoryEntryConfiguration.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261026120215_TicketCommentsAndHistory.Designer.cs
+backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261026120215_TicketCommentsAndHistory.cs
+backend/src/SchoolCRM.Infrastructure/Tickets/TicketActivityService.cs
+backend/tests/SchoolCRM.IntegrationTests/TicketActivityEndpointTests.cs
+backend/tests/SchoolCRM.UnitTests/TicketActivityTests.cs
+frontend/src/features/tickets/api/ticketActivity.test.ts
+frontend/src/features/tickets/components/TicketActivity.test.tsx
+frontend/src/features/tickets/components/TicketComments.tsx
+frontend/src/features/tickets/components/TicketHistory.tsx
+frontend/src/features/tickets/hooks/useTicketActivity.ts
+```
+
+Status: 24 modified + 16 untracked; staged 0.
+
+
+## 21. Основной localhost:8080 обновлён до Stage 4.3 — 27.10.2026
+
+По прямому поручению владельца «8080 сделай на4.3» обновлено основное Development окружение.
+Это разрешение на deployment, не приёмка Stage4.3. Статус Implemented / Pending Independent Code
+Review сохранён. Историческое «основная БД не обновлялась» в §20 описывает первоначальную реализацию;
+теперь основная миграция4.3 применена и проверена. Stage4.4 не начат.
+
+- Исходное состояние: main/HEAD `ac603cbb8b1e20ff15bbffbe44e828c158062091`, прежние40 файлов
+  (24 modified+16 untracked), staged0. Рабочие изменения сохранены; source/dependencies не менялись.
+- `docker compose config --quiet` и `docker compose build` прошли, API и frontend/Caddy собраны.
+  Основные сервисы до обновления были healthy; подтверждены ровно7 migrations схемы4.2.
+- API кратковременно остановлен для согласованного backup и миграции. PostgreSQL не останавливался
+  и не пересоздавался. Сохранены прежние image IDs, DB container/mounts, API mounts и агрегированный
+  fingerprint файлов Data Protection без вывода содержимого ключей.
+- Создан защищённый `pg_dump -Fc` вне Git:
+  `/Users/maksimbarannikov/.local/share/schoolcrm/backups/20261027094041-before-ticket-comments-0fVPEc/schoolcrm.dump`
+  (33569 байт, каталог0700/файл0600). `pg_restore --list` проверил архив и наличие всех11 прежних
+  таблиц. Полное восстановление этого backup отдельно не выполнялось. Dump/снимки/CLI logs
+  находятся только в защищённом каталоге, секреты и рабочие данные в вывод инструментов не попали.
+- Явный `docker compose run --rm --no-deps schoolcrm-api --migrate-database` выполнен дважды.
+  Добавлена только `20261026120215_TicketCommentsAndHistory`; всего8 migrations, повтор без изменений.
+  После каждого запуска count+отсортированные JSONB fingerprints всех7 Identity-таблиц,
+  Classrooms/Equipment/EquipmentMaintenanceRecords/Tickets, last_value/is_called TicketNumbers
+  и fingerprint Id+xmin прежних Tickets совпали с исходными. Прежняя migration history сохранена.
+- Новые TicketComments/TicketHistoryEntries пусты, фиктивный backfill отсутствует. Проверены6 новых
+  secondary indexes и6 FK RESTRICT. Первая операционная проверка ошибочно ожидала6 индексов в общем
+  pg_indexes count: там8 с учётом2 PK. Проверка уточнена исключением PK; схема и данные не менялись
+  ради проверки. Миграции/сравнение данных до этого уже прошли; повторная schema-проверка Passed.
+- `docker compose up -d --no-deps --no-build --wait schoolcrm-api schoolcrm-web` обновил только
+  API/Caddy. Все3 сервиса running/healthy. DB container ID и mounts, Data Protection volume и
+  fingerprint key ring остались теми же. После startup/smoke все прежние данные/sequence/xmin
+  также неизменны. Рабочие пользователи/пароли/роли/заявки/комментарии не создавались и не менялись.
+- `SCHOOLCRM_URL=http://127.0.0.1:8080 node scripts/smoke.mjs` прошёл: live/ready/PostgreSQL health,
+  API404/405, auth/CSRF, Users/Classrooms/Equipment/Tickets anonymous401, OpenAPI, SPA routes/assets.
+- Дополнительная read-only HTTP-проверка подтвердила GET/POST comments и GET history в OpenAPI,
+  CreateTicketCommentRequest ровно с Text, anonymous401/no-store новых GET и POST. SHA256 HTTP
+  `/tickets` index.html и каждого JS/CSS совпадает с frontend/dist. Обслуживается текущая4.3 сборка.
+  Авторизованные бизнес-сценарии на той же реализации ранее прошли в disposable fixture (§20);
+  рабочая identity владельца и реальные бизнес-записи для smoke не использовались.
+
+Основной адрес: http://localhost:8080/tickets. В прежней вкладке выполнить ⌘⇧R и открыть карточку:
+в ней доступны «Комментарии» и «История изменений» согласно прежним правам. Старые заявки не получают
+выдуманную историю задним числом; новые действия после обновления фиксируются.
+
+Изменена только документация deployment: PROJECT_STATE/NEXT_STEPS/CHATGPT_HANDOFF/README и точные
+deployment-строки ARCHITECTURE/ROADMAP. Полный business suite повторно не запускался без изменения
+исходников; прежний результат175 unit/168 PostgreSQL integration/283 frontend passed сохранён.
+Новые проверки — сборка, backup/migrations/data preservation/health/HTTP/OpenAPI/assets.
+Независимый review/приёмка4.3, рабочий login владельца, full restore основного backup и
+Production TLS/firewall/сертификаты/сеть/нагрузка остаются Not Verified.
+
+Итог: main/HEAD `ac603cbb8b1e20ff15bbffbe44e828c158062091`,40 изменённых/новых файлов,
+24 modified+16 untracked, staged0. Commit/push/reset/clean/переключение ветки не выполнялись.
+Следующее действие — ручная проверка владельцем и независимый review. Предложение commit прежнее:
+`feat: add ticket comments and change history`.
+
+
+## 22. Stage 4.3 — исправление Medium после Code Review, 27.10.2026
+
+По замечанию независимого review исправлен только refresh комментариев после неизвестного
+результата POST. Ранее пользователь на page2 мог обновить только page2, снять предупреждение
+и повторить уже сохранённый на page1 комментарий. Backend/миграции/архитектура/другие модули,
+зависимости и lockfiles в этом исправлении не менялись.
+
+TicketComments теперь переводит pagination на page1 и запускает refetch из effect после того,
+как React применил state и query observer перешёл к ключу первой страницы. Ошибка mutation
+сохраняется до успешного завершения GET page1; во время проверки pagination/submit заблокированы.
+При ошибке GET предупреждение/блокировка/draft остаются, доступен явный retry. Cleanup effect
+отсекает результат после unmount. Обычный refresh без неопределённого POST обновляет текущую
+страницу по прежним правилам. Текст не очищается и автоматический повтор POST не добавлен.
+
+Добавлены2 регрессионных cases: page2 → сервер сохранил POST/ответ потерян → refresh page1,
+с успешным и с неуспешным сетевым refresh. Отложенный GET проверяет, что во время загрузки
+предупреждение остаётся и отправка запрещена; после успеха виден сохранённый комментарий,
+draft сохранён, POST ровно1. Прежний page1 case теперь проверяет именно сетевую ошибку refresh
+и осознанный ручной retry после успешного обновления.
+
+Проверки: новые2 теста сначала воспроизвели ошибку на старом коде (GET page2 вместо1,2 failed;
+20 остальных cases skipped по фильтру). После исправления focused suite22/22 passed,0 failed/skipped;
+frontend typecheck passed. Результаты полного набора и production build фиксируются ниже.
+
+Изменены в рамках этого исправления: TicketComments.tsx, TicketActivity.test.tsx и документация
+PROJECT_STATE.md/NEXT_STEPS.md/README.md. Основная Development БД/API/web и ранее созданный review
+ZIP не обновлялись. Commit/push не выполнялись. Stage4.3 ожидает повторной проверки исправления
+и приёмки; Stage4.4 не начат.
+
+Финальный полный frontend-прогон: `caffeinate -i npm --prefix frontend test` — **285 passed,
+0 failed /0 skipped**,17 файлов,54.46s. Таймауты/maxWorkers/config не менялись.
+`npm --prefix frontend run typecheck` и `npm --prefix frontend run build` — Passed; прежнее
+предупреждение Vite о chunk>500kB осталось. `git diff --check` — Passed. Сравнение SHA256 всех
+229 файлов с началом задания подтвердило ровно5 перечисленных изменений; остальные исходники,
+backend/миграции/архитектура/lockfiles неизменны. Backend/Docker/browser проверки не запускались:
+изменение ограничено компонентом и frontend regression tests. HEAD остаётся
+`ac603cbb8b1e20ff15bbffbe44e828c158062091`,staged0. Предлагаемый commit после разрешения:
+`fix: verify first comment page after unknown submit outcome`.
+
+
+## 23. Разрешение публикации Stage 4.3 — 27.10.2026
+
+Владелец прямо поручил опубликовать текущий результат в `kartavy4/school-crm`. Разрешены commit
+`feat: add ticket comments and change history` и fast-forward обновление существующего main.
+Публикуется Stage4.3 вместе с точечным исправлением Medium из §22. Это не подтверждение повторного
+review/окончательной приёмки. Stage4.4 не разрешён и не начат.
+
+До публикации main/HEAD/local origin/main `ac603cbb8b1e20ff15bbffbe44e828c158062091`; GitHub compare
+с main identical,ahead0/behind0. Все229 файлов побайтно совпали с новым review ZIP
+`schoolcrm-stage-4.3-review-fix.zip`. Добавлено только это документальное разрешение и согласованные
+уточнения NEXT_STEPS/CHATGPT_HANDOFF. Бизнес-код/зависимости/миграции не менялись; прежние результаты
+175 unit/168 PostgreSQL integration и285 frontend, typecheck/build сохранены, тесты повторно
+не запускались без изменений исходников. Backup/секреты/реквизиты/volumes/ключи/логи/ZIP не публикуются.

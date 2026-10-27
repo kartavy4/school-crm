@@ -55,15 +55,15 @@ public sealed partial class TicketService
         return new(items, query.Page, query.PageSize, count);
     }
 
-    public Task<TicketUpdateResult> ChangeStatusAsync(Guid id, ChangeTicketStatusRequest request, CancellationToken token)
-        => UpdateAsync(id, request.Version, request.Validate(), t => t.ChangeStatus(Enum.Parse<TicketStatus>(request.Status!)), null, token);
-    public Task<TicketUpdateResult> ChangePriorityAsync(Guid id, ChangeTicketPriorityRequest request, CancellationToken token)
-        => UpdateAsync(id, request.Version, request.Validate(), t => t.ChangePriority(Enum.Parse<TicketPriority>(request.Priority!)), null, token);
-    public Task<TicketUpdateResult> AssignAsync(Guid id, AssignTicketRequest request, CancellationToken token)
-        => UpdateAsync(id, request.Version, request.Validate(), t => t.Assign(request.AssignedToId), request.AssignedToId, token);
+    public Task<TicketUpdateResult> ChangeStatusAsync(Guid id, Guid actorId, ChangeTicketStatusRequest request, CancellationToken token)
+        => UpdateAsync(id, actorId, request.Version, request.Validate(), t => t.ChangeStatus(Enum.Parse<TicketStatus>(request.Status!)), null, TicketHistoryEventType.StatusChanged, token);
+    public Task<TicketUpdateResult> ChangePriorityAsync(Guid id, Guid actorId, ChangeTicketPriorityRequest request, CancellationToken token)
+        => UpdateAsync(id, actorId, request.Version, request.Validate(), t => t.ChangePriority(Enum.Parse<TicketPriority>(request.Priority!)), null, TicketHistoryEventType.PriorityChanged, token);
+    public Task<TicketUpdateResult> AssignAsync(Guid id, Guid actorId, AssignTicketRequest request, CancellationToken token)
+        => UpdateAsync(id, actorId, request.Version, request.Validate(), t => t.Assign(request.AssignedToId), request.AssignedToId, TicketHistoryEventType.AssigneeChanged, token);
 
-    private async Task<TicketUpdateResult> UpdateAsync(Guid id, uint version, Dictionary<string, string[]> errors,
-        Func<Ticket, bool> change, Guid? candidate, CancellationToken token)
+    private async Task<TicketUpdateResult> UpdateAsync(Guid id, Guid actorId, uint version, Dictionary<string, string[]> errors,
+        Func<Ticket, bool> change, Guid? candidate, TicketHistoryEventType eventType, CancellationToken token)
     {
         if (errors.Count != 0) return new(Error: TicketOperationError.Validation, Errors: errors);
         await using var transaction = await db.Database.BeginTransactionAsync(token);
@@ -84,10 +84,22 @@ public sealed partial class TicketService
         var ticket = await db.Tickets.SingleOrDefaultAsync(t => t.Id == id, token);
         if (ticket is null) return new(Error: TicketOperationError.NotFound);
         if (db.Entry(ticket).Property<uint>("Version").CurrentValue != version) return new(Error: TicketOperationError.Conflict);
+        var oldStatus = ticket.Status; var oldPriority = ticket.Priority; var oldAssignee = ticket.AssignedToId;
         var changed = change(ticket);
         try
         {
-            if (changed) await db.SaveChangesAsync(token); // UPDATE includes xmin in WHERE; generated xmin is returned.
+            if (changed)
+            {
+                var history = eventType switch
+                {
+                    TicketHistoryEventType.StatusChanged => TicketHistoryEntry.StatusChanged(id, actorId, oldStatus, ticket.Status),
+                    TicketHistoryEventType.PriorityChanged => TicketHistoryEntry.PriorityChanged(id, actorId, oldPriority, ticket.Priority),
+                    TicketHistoryEventType.AssigneeChanged => TicketHistoryEntry.AssigneeChanged(id, actorId, oldAssignee, ticket.AssignedToId),
+                    _ => throw new InvalidOperationException("Unsupported ticket operation.")
+                };
+                db.TicketHistoryEntries.Add(history!);
+                await db.SaveChangesAsync(token); // Ticket xmin predicate + history share this transaction.
+            }
             else
             {
                 // A no-op must validate its version atomically too, without issuing a false UPDATE.

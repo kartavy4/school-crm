@@ -35,3 +35,15 @@ export type TicketOperation = { id: string; version: number } & (
   { kind: 'status'; status: keyof typeof ticketStatuses } |
   { kind: 'priority'; priority: keyof typeof ticketPriorities } |
   { kind: 'assignee'; assignedToId: string | null });
+
+export interface TicketActivityQuery { page: number; pageSize: number }
+export interface TicketComment { id: string; text: string; author: TicketPerson; createdAt: string }
+export interface TicketCommentPage extends TicketActivityQuery { items: TicketComment[]; totalCount: number }
+export interface TicketHistoryEntry {
+  id: string; eventType: 'Created' | 'StatusChanged' | 'PriorityChanged' | 'AssigneeChanged' | 'Closed';
+  actor: TicketPerson; createdAt: string;
+  oldStatus: keyof typeof ticketStatuses | null; newStatus: keyof typeof ticketStatuses | null;
+  oldPriority: keyof typeof ticketPriorities | null; newPriority: keyof typeof ticketPriorities | null;
+  oldAssignee: TicketPerson | null; newAssignee: TicketPerson | null;
+}
+export interface TicketHistoryPage extends TicketActivityQuery { items: TicketHistoryEntry[]; totalCount: number }

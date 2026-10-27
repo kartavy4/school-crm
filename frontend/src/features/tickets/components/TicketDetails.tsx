@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { useTicket, useTicketOperation } from '../hooks/useTickets';
 import { ticketReadErrorMessage, ticketUpdateErrorMessage, TicketsApiError } from '../api/errors';
 import { ticketCategories, ticketPriorities, ticketStatuses, type TicketDetail, type TicketOperation } from '../types';
+import { TicketComments } from './TicketComments';
+import { TicketHistory } from './TicketHistory';
 import { TicketAssigneePicker } from './TicketAssigneePicker';
 
 const date = (value: string | null) => value ? new Date(value).toLocaleString('ru-RU') : '—';
@@ -41,6 +43,8 @@ export function TicketDetails({ id, admin }: { id: string; admin: boolean }) {
           { key: 'closed', label: 'Закрыта', children: date(query.data.closedAt) },
         ]} /></Card>
         {admin && <TicketProcessing key={`${id}:${query.data.version}:${refresh}`} ticket={query.data} onRefresh={reload} onSaved={() => setSaved(true)} onStart={() => setSaved(false)} />}
+        <TicketComments id={id} />
+        <TicketHistory id={id} />
       </>}
   </Space>;
 }

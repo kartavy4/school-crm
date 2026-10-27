@@ -387,6 +387,8 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClassroomId");
 
+                    b.HasIndex("CreatedById");
+
                     b.HasIndex("EquipmentId");
 
                     b.HasIndex("Number")
@@ -394,8 +396,6 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedAt", "Id")
                         .IsDescending();
-
-                    b.HasIndex("CreatedById");
 
                     b.HasIndex("CreatedById", "CreatedAt", "Id")
                         .IsDescending(false, true, true);
@@ -413,6 +413,98 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Tickets_Status", "\"Status\" IN ('New', 'InProgress', 'Waiting', 'Resolved', 'Closed')");
 
                             t.HasCheckConstraint("CK_Tickets_Title_NotBlank", "\"Title\" ~ '[^[:space:]]'");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("TicketId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("TicketComments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketComments_Text_NotBlank", "\"Text\" ~ '[^[:space:]]'");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("NewAssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NewPriority")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("NewStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("OldAssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OldPriority")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("OldStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("NewAssigneeId");
+
+                    b.HasIndex("OldAssigneeId");
+
+                    b.HasIndex("TicketId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("TicketHistoryEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketHistoryEntries_Values", "(\"EventType\" = 'Created' AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" IN ('StatusChanged','Closed') AND \"OldStatus\" IS NOT NULL AND \"NewStatus\" IS NOT NULL AND \"OldStatus\" <> \"NewStatus\" AND \"OldStatus\" IN ('New','InProgress','Waiting','Resolved','Closed') AND \"NewStatus\" IN ('New','InProgress','Waiting','Resolved','Closed') AND ((\"EventType\" = 'Closed') = (\"NewStatus\" = 'Closed')) AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'PriorityChanged' AND \"OldPriority\" IS NOT NULL AND \"NewPriority\" IS NOT NULL AND \"OldPriority\" <> \"NewPriority\" AND \"OldPriority\" IN ('Low','Normal','High','Critical') AND \"NewPriority\" IN ('Low','Normal','High','Critical') AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'AssigneeChanged' AND \"OldAssigneeId\" IS DISTINCT FROM \"NewAssigneeId\" AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL)");
                         });
                 });
 
@@ -609,6 +701,46 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EquipmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_Tickets_Equipment_EquipmentId");
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketComment", b =>
+                {
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Domain.Tickets.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketHistoryEntry", b =>
+                {
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NewAssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OldAssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolCRM.Domain.Tickets.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

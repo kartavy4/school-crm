@@ -4,10 +4,11 @@ using SchoolCRM.Application.Tickets;
 
 namespace SchoolCRM.Api.Tickets;
 
-public static class TicketEndpoints
+public static partial class TicketEndpoints
 {
     public static void MapTicketEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapTicketActivityEndpoints();
         var reads = endpoints.MapGroup("/api/tickets").WithTags("Tickets").RequireAuthorization(AuthorizationPolicies.TicketReader);
         reads.MapGet("/", async ([AsParameters] TicketListQuery query, ClaimsPrincipal user, ITicketService tickets, CancellationToken token) =>
         {
@@ -31,16 +32,16 @@ public static class TicketEndpoints
             return errors.Count != 0 ? Results.ValidationProblem(errors) : Results.Ok(await tickets.AssigneesAsync(query, token));
         }).WithSummary("Активные Admin: только UUID и отображаемое имя, серверные поиск и страницы")
             .Produces<TicketAssigneePage>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403);
-        admin.MapPut("/{id}/status", async (string id, ChangeTicketStatusRequest request, ITicketService tickets, CancellationToken token)
-            => !ValidId(id, out var key) ? InvalidId() : UpdateResult(await tickets.ChangeStatusAsync(key, request, token)))
+        admin.MapPut("/{id}/status", async (string id, ChangeTicketStatusRequest request, ClaimsPrincipal user, ITicketService tickets, CancellationToken token)
+            => !ValidId(id, out var key) ? InvalidId() : !UserId(user, out var actorId) ? Results.Unauthorized() : UpdateResult(await tickets.ChangeStatusAsync(key, actorId, request, token)))
             .AddEndpointFilter<CsrfValidationFilter>().WithSummary("Изменить статус: каноническое имя и ожидаемая version")
             .Produces<TicketResponse>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
-        admin.MapPut("/{id}/priority", async (string id, ChangeTicketPriorityRequest request, ITicketService tickets, CancellationToken token)
-            => !ValidId(id, out var key) ? InvalidId() : UpdateResult(await tickets.ChangePriorityAsync(key, request, token)))
+        admin.MapPut("/{id}/priority", async (string id, ChangeTicketPriorityRequest request, ClaimsPrincipal user, ITicketService tickets, CancellationToken token)
+            => !ValidId(id, out var key) ? InvalidId() : !UserId(user, out var actorId) ? Results.Unauthorized() : UpdateResult(await tickets.ChangePriorityAsync(key, actorId, request, token)))
             .AddEndpointFilter<CsrfValidationFilter>().WithSummary("Изменить приоритет: каноническое имя и ожидаемая version")
             .Produces<TicketResponse>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
-        admin.MapPut("/{id}/assignee", async (string id, AssignTicketRequest request, ITicketService tickets, CancellationToken token)
-            => !ValidId(id, out var key) ? InvalidId() : UpdateResult(await tickets.AssignAsync(key, request, token)))
+        admin.MapPut("/{id}/assignee", async (string id, AssignTicketRequest request, ClaimsPrincipal user, ITicketService tickets, CancellationToken token)
+            => !ValidId(id, out var key) ? InvalidId() : !UserId(user, out var actorId) ? Results.Unauthorized() : UpdateResult(await tickets.AssignAsync(key, actorId, request, token)))
             .AddEndpointFilter<CsrfValidationFilter>().WithSummary("Назначить активного Admin или снять назначение: assignedToId/null и ожидаемая version")
             .Produces<TicketResponse>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
         endpoints.MapPost("/api/tickets", async (CreateTicketRequest request, ClaimsPrincipal user,

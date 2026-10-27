@@ -21,12 +21,15 @@ public sealed record TicketOperationResult(TicketCreatedResponse? Value = null, 
 
 public interface ITicketService
 {
+    Task<TicketCommentPage?> CommentsAsync(Guid id, Guid userId, bool admin, TicketActivityQuery query, CancellationToken token);
+    Task<TicketCommentResult> AddCommentAsync(Guid id, Guid userId, bool admin, CreateTicketCommentRequest request, CancellationToken token);
+    Task<TicketHistoryPage?> HistoryAsync(Guid id, Guid userId, bool admin, TicketActivityQuery query, CancellationToken token);
     Task<TicketPage> ListAsync(Guid currentUserId, bool admin, TicketListQuery query, CancellationToken token);
     Task<TicketResponse?> GetAsync(Guid id, Guid currentUserId, bool admin, CancellationToken token);
     Task<TicketAssigneePage> AssigneesAsync(TicketAssigneeQuery query, CancellationToken token);
-    Task<TicketUpdateResult> ChangeStatusAsync(Guid id, ChangeTicketStatusRequest request, CancellationToken token);
-    Task<TicketUpdateResult> ChangePriorityAsync(Guid id, ChangeTicketPriorityRequest request, CancellationToken token);
-    Task<TicketUpdateResult> AssignAsync(Guid id, AssignTicketRequest request, CancellationToken token);
+    Task<TicketUpdateResult> ChangeStatusAsync(Guid id, Guid actorId, ChangeTicketStatusRequest request, CancellationToken token);
+    Task<TicketUpdateResult> ChangePriorityAsync(Guid id, Guid actorId, ChangeTicketPriorityRequest request, CancellationToken token);
+    Task<TicketUpdateResult> AssignAsync(Guid id, Guid actorId, AssignTicketRequest request, CancellationToken token);
     Task<TicketOperationResult> CreateAsync(Guid authorId, CreateTicketRequest request, CancellationToken token);
 }
 

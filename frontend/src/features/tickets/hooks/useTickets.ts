@@ -9,15 +9,17 @@ import type { TicketAssigneeQuery, TicketListQuery, TicketOperation } from '../t
 
 export const ticketKeys = {
   all: ['tickets'] as const,
+  comments: (id: string) => ['tickets', 'comments', id] as const,
+  history: (id: string) => ['tickets', 'history', id] as const,
   list: (params: TicketListQuery, scope: string) => ['tickets', 'list', params, scope] as const,
   detail: (id: string, scope: string) => ['tickets', 'detail', id, scope] as const,
   assignees: (params: TicketAssigneeQuery, scope: string) => ['tickets', 'assignees', params, scope] as const,
 };
-function sessionScope(user: CurrentUser | null | undefined) {
+export function sessionScope(user: CurrentUser | null | undefined) {
   return user ? `${user.id}:${[...user.roles].sort().join(',')}:${user.mustChangePassword}` : 'anonymous';
 }
-function useTicketScope() { return sessionScope(useCurrentUser().data); }
-function useAccessError(error: unknown) {
+export function useTicketScope() { return sessionScope(useCurrentUser().data); }
+export function useAccessError(error: unknown) {
   const client = useQueryClient();
   useEffect(() => {
     if (!(error instanceof TicketsApiError)) return;
@@ -30,20 +32,20 @@ function useAccessError(error: unknown) {
     return () => { active = false; };
   }, [client, error]);
 }
-const options = { retry: false, gcTime: 0, refetchInterval: false, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+export const ticketQueryOptions = { retry: false, gcTime: 0, refetchInterval: false, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 export function useTickets(params: TicketListQuery) {
   const scope = useTicketScope();
-  const query = useQuery({ ...options, queryKey: ticketKeys.list(params, scope), queryFn: ({ signal }) => listTickets(params, signal) });
+  const query = useQuery({ ...ticketQueryOptions, queryKey: ticketKeys.list(params, scope), queryFn: ({ signal }) => listTickets(params, signal) });
   useAccessError(query.error); return query;
 }
 export function useTicket(id: string) {
   const scope = useTicketScope();
-  const query = useQuery({ ...options, staleTime: 0, refetchOnMount: 'always', queryKey: ticketKeys.detail(id, scope), queryFn: ({ signal }) => getTicket(id, signal) });
+  const query = useQuery({ ...ticketQueryOptions, staleTime: 0, refetchOnMount: 'always', queryKey: ticketKeys.detail(id, scope), queryFn: ({ signal }) => getTicket(id, signal) });
   useAccessError(query.error); return query;
 }
 export function useTicketAssignees(params: TicketAssigneeQuery) {
   const scope = useTicketScope();
-  const query = useQuery({ ...options, queryKey: ticketKeys.assignees(params, scope), queryFn: ({ signal }) => listTicketAssignees(params, signal) });
+  const query = useQuery({ ...ticketQueryOptions, queryKey: ticketKeys.assignees(params, scope), queryFn: ({ signal }) => listTicketAssignees(params, signal) });
   useAccessError(query.error); return query;
 }
 export function useTicketOperation(onSuccess: () => void) {
@@ -59,6 +61,7 @@ export function useTicketOperation(onSuccess: () => void) {
     onSuccess: async () => {
       if (!sameSession()) return;
       onSuccess();
+      // The Tickets root includes the related history queries as well as list/detail.
       await client.invalidateQueries({ queryKey: ticketKeys.all });
     },
     onError: async error => {

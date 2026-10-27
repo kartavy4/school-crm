@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 4.2 — Ticket Viewing & Processing (Implemented / Pending Independent Code Review)
+**Текущий этап:** 4.3 — Ticket Comments & History (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -324,7 +324,7 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ## 7. Этап 4 — IT Tickets
 
-**Статус:** In Progress — 4.1 Completed / Accepted; 4.2 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
+**Статус:** In Progress — 4.1–4.2 Completed / Accepted; 4.3 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
 
 ### Цель
 
@@ -348,6 +348,8 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ### Итерация 4.2 — Просмотр и обработка
 
+**Текущий статус: Completed / Accepted** — review и приёмка подтверждены владельцем в задании 4.3; commit `ac603cb`. Ниже сохранён исходный отчёт реализации.
+
 **Implemented / Pending Independent Code Review — 26.10.2026.** Teacher ownership/Admin processing,
 server search/filter/pages, detail, active-Admin assignment, UTC/no-op/xmin 409 и React реализованы.
 Проверки:161 unit/152 PostgreSQL integration/261 frontend,0 failed/skipped; builds/audit0/Compose/
@@ -368,12 +370,14 @@ HTTP/browser passed. Основной Development обновлён26.10.2026 п�
 
 ### Итерация 4.3 — Комментарии и история
 
-- [ ] TicketComment.
-- [ ] TicketHistoryEntry.
-- [ ] Добавление комментариев.
-- [ ] Просмотр истории.
-- [ ] Фиксация значимых изменений.
-- [ ] Проверка прав на комментарии.
+**Implemented / Pending Independent Code Review — 26.10.2026.** Append-only комментарии, типизированная история, ownership/CSRF, атомарность и xmin, React и аддитивная миграция реализованы. Проверки и ограничения — PROJECT_STATE §20; основной localhost:8080 обновлён до4.3 по отдельному поручению27.10.2026 с backup/проверкой данных — §21.
+
+- [x] TicketComment.
+- [x] TicketHistoryEntry.
+- [x] Добавление комментариев.
+- [x] Просмотр истории.
+- [x] Фиксация значимых изменений.
+- [x] Проверка прав на комментарии.
 
 ### Итерация 4.4 — Вложения
 

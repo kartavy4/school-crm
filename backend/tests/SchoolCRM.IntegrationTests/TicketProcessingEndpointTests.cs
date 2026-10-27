@@ -232,7 +232,7 @@ public sealed class TicketProcessingEndpointTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var entered = 0;
         var barrier = new BeforeSave(async _ => { if (Interlocked.Increment(ref entered) == 2) gate.TrySetResult(); await gate.Task.WaitAsync(TimeSpan.FromSeconds(10)); });
         await using var a = Context(database, barrier); await using var b = Context(database, barrier);
-        var results = await Task.WhenAll(new TicketService(a).ChangeStatusAsync(ticket.Id, new("Waiting", before.Version), default), new TicketService(b).ChangePriorityAsync(ticket.Id, new("Critical", before.Version), default));
+        var results = await Task.WhenAll(new TicketService(a).ChangeStatusAsync(ticket.Id, before.Author.Id, new("Waiting", before.Version), default), new TicketService(b).ChangePriorityAsync(ticket.Id, before.Author.Id, new("Critical", before.Version), default));
         Assert.Single(results, r => r.Error == TicketOperationError.Conflict); Assert.Single(results, r => r.Error is null);
         var current = await Detail(admin, ticket.Id); Assert.True((current.Status == "Waiting" && current.Priority == "Normal") || (current.Status == "New" && current.Priority == "Critical"));
         using var stale = await Put(admin, current.Id, "status", new { Status = current.Status, Version = before.Version }); Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
@@ -242,7 +242,7 @@ public sealed class TicketProcessingEndpointTests
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"Tickets\" SET \"Title\" = {"Changed externally"} WHERE \"Id\" = {ticket.Id}");
         });
         await using var noop = Context(database, interceptor);
-        var noChange = await new TicketService(noop).ChangePriorityAsync(ticket.Id, new(current.Priority, current.Version), default); Assert.Equal(TicketOperationError.Conflict, noChange.Error);
+        var noChange = await new TicketService(noop).ChangePriorityAsync(ticket.Id, before.Author.Id, new(current.Priority, current.Version), default); Assert.Equal(TicketOperationError.Conflict, noChange.Error);
         Assert.Equal("Changed externally", (await Detail(admin, ticket.Id)).Title);
     }
 
@@ -253,7 +253,7 @@ public sealed class TicketProcessingEndpointTests
         await using var database = await AuthenticationTestDatabase.CreateAsync(); using var admin = await Browser(database, await database.CreateUserAsync(AppRoles.Admin, AppRoles.Teacher)); var ticket = await Create(admin); var before = await Detail(admin, ticket.Id); var candidate = await database.CreateUserAsync(AppRoles.Admin);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var assigning = Context(database, new BeforeSave(async _ => { ready.TrySetResult(); await release.Task.WaitAsync(TimeSpan.FromSeconds(10)); }));
-        var assignment = new TicketService(assigning).AssignAsync(ticket.Id, new(candidate.Id, before.Version), default);
+        var assignment = new TicketService(assigning).AssignAsync(ticket.Id, before.Author.Id, new(candidate.Id, before.Version), default);
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await using var scope = database.Factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var competing = removeRole ? db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"AspNetUserRoles\" WHERE \"UserId\" = {candidate.Id}")
@@ -275,7 +275,7 @@ public sealed class TicketProcessingEndpointTests
         await db.GetService<IMigrator>().MigrateAsync("20261024153519_Tickets");
         var before = await Snapshot(database.ConnectionString);
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync(); Assert.Equal(before, await Snapshot(database.ConnectionString)); Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(8, (await db.Database.GetAppliedMigrationsAsync()).Count());
         var version = db.Model.FindEntityType(typeof(Ticket))!.FindProperty("Version")!; Assert.True(version.IsConcurrencyToken); Assert.Equal("xmin", version.GetColumnName());
         var detail = await Detail(admin, ticket.Id); Assert.True(detail.Version > 0); Assert.Equal(ticket.Number, detail.Number);
         Assert.Equal("IT-000002", (await Create(admin)).Number);

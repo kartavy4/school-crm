@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { apiClient } from '../../../api/client';
 import { csrfHeaders } from '../../auth/api/auth';
-import type { CreateTicketRequest, TicketCreatedResponse, TicketListQuery, TicketPage, TicketDetail, TicketAssigneeQuery, TicketAssigneePage, TicketOperation } from '../types';
+import type { CreateTicketRequest, TicketCreatedResponse, TicketListQuery, TicketPage, TicketDetail, TicketAssigneeQuery, TicketAssigneePage, TicketOperation, TicketActivityQuery, TicketCommentPage, TicketHistoryPage } from '../types';
 import { safeTicketsError, TicketsApiError } from './errors';
 
 export async function createTicket(body: CreateTicketRequest, signal: AbortSignal): Promise<TicketCreatedResponse> {
@@ -39,6 +39,25 @@ export async function changeTicket(operation: TicketOperation, signal: AbortSign
       : { assignedToId: operation.assignedToId, version: operation.version };
     const response = await apiClient.put(`/tickets/${operation.id}/${operation.kind}`, body, { headers, signal });
     if (response.status !== 200) throw new TicketsApiError(undefined);
+  } catch (error) {
+    if (axios.isCancel(error) || error instanceof TicketsApiError) throw error;
+    throw safeTicketsError(error);
+  }
+}
+
+export async function listTicketComments(id: string, params: TicketActivityQuery, signal: AbortSignal) {
+  try { return (await apiClient.get<TicketCommentPage>(`/tickets/${id}/comments`, { params, signal })).data; }
+  catch (error) { if (axios.isCancel(error)) throw error; throw safeTicketsError(error); }
+}
+export async function listTicketHistory(id: string, params: TicketActivityQuery, signal: AbortSignal) {
+  try { return (await apiClient.get<TicketHistoryPage>(`/tickets/${id}/history`, { params, signal })).data; }
+  catch (error) { if (axios.isCancel(error)) throw error; throw safeTicketsError(error); }
+}
+export async function addTicketComment(id: string, text: string, signal: AbortSignal): Promise<void> {
+  try {
+    const headers = await csrfHeaders(signal);
+    const response = await apiClient.post(`/tickets/${id}/comments`, { text }, { headers, signal });
+    if (response.status !== 201) throw new TicketsApiError(undefined);
   } catch (error) {
     if (axios.isCancel(error) || error instanceof TicketsApiError) throw error;
     throw safeTicketsError(error);
