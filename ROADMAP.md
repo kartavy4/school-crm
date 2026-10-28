@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 4.3 — Ticket Comments & History (Implemented / Pending Independent Code Review)
+**Текущий этап:** 4.4 — Secure Ticket Attachments (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -324,7 +324,7 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ## 7. Этап 4 — IT Tickets
 
-**Статус:** In Progress — 4.1–4.2 Completed / Accepted; 4.3 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
+**Статус:** In Progress — 4.1–4.3 Completed / Accepted; 4.4 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
 
 ### Цель
 
@@ -370,6 +370,8 @@ HTTP/browser passed. Основной Development обновлён26.10.2026 п�
 
 ### Итерация 4.3 — Комментарии и история
 
+**Текущий статус: Completed / Accepted** — подтверждено владельцем в задании 4.4 после review, исправления Medium и повторной проверки; commit `abfa666`. Ниже сохранён первоначальный отчёт.
+
 **Implemented / Pending Independent Code Review — 26.10.2026.** Append-only комментарии, типизированная история, ownership/CSRF, атомарность и xmin, React и аддитивная миграция реализованы. Проверки и ограничения — PROJECT_STATE §20; основной localhost:8080 обновлён до4.3 по отдельному поручению27.10.2026 с backup/проверкой данных — §21.
 
 - [x] TicketComment.
@@ -381,14 +383,16 @@ HTTP/browser passed. Основной Development обновлён26.10.2026 п�
 
 ### Итерация 4.4 — Вложения
 
-- [ ] TicketAttachment.
-- [ ] Загрузка разрешённых файлов.
-- [ ] Ограничение размера.
-- [ ] Проверка типов файлов.
-- [ ] Защищённое скачивание.
-- [ ] Защита от path traversal.
-- [ ] Исключение исполнения загруженных файлов.
-- [ ] Добавление тестов безопасности.
+**Implemented / Pending Independent Code Review — 27.10.2026.** PostgreSQL bytea, JPEG/PNG до10 МиБ, до5 вложений, атомарный лимит, TicketReader/ownership/CSRF, защищённое скачивание и React. Миграция `20261027052222_TicketAttachments`. Проверки и ограничения — PROJECT_STATE §24 и README. Stage 4 требует независимого review и ручной приёмки. Stage 5 не начат и не разрешён.
+
+- [x] TicketAttachment.
+- [x] Загрузка разрешённых файлов.
+- [x] Ограничение размера.
+- [x] Проверка типов файлов.
+- [x] Защищённое скачивание.
+- [x] Защита от path traversal.
+- [x] Исключение исполнения загруженных файлов.
+- [x] Добавление тестов безопасности.
 
 ### Критерии завершения
 

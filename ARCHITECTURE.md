@@ -403,6 +403,38 @@ processing invalidation Tickets включает history, comment invalidation �
 Основная Development БД обновлена до4.3 по отдельному поручению владельца27.10.2026;
 backup/данные/sequence/xmin/keys/volumes и HTTP/assets проверены — PROJECT_STATE §21.
 
+Дополнение Stage 4.4: TicketAttachment хранит Id/TicketId/UploadedById/OriginalFileName/ContentType/
+SizeBytes/Content/CreatedAt UTC. Одна таблица TicketAttachments, Content=bytea в существующей PostgreSQL,
+без файловых путей, public uploads или отдельного сервиса/volume. Метаданные и байты сохраняются
+одной транзакцией. Миграция20261027052222_TicketAttachments аддитивна: required/varchar/timestamptz,
+positive/max10MiB/octet_length/name/type/finite date/nonempty UUID checks, два RESTRICT FK,
+индексы(TicketId ASC,CreatedAt DESC,Id DESC) и UploadedById. Существующие таблицы/sequence/xmin не меняются.
+
+Отдельный ITicketAttachmentService в Application / TicketAttachmentService в Infrastructure.
+GET/POST /api/tickets/{id}/attachments, GET /api/tickets/{id}/attachments/{attachmentId}/download.
+TicketReader и ownership родителя до чтения/загрузки; Teacher только свои, Admin все, Manager-only403.
+DTO списка выбирает только метаданные с JOIN текущего имени автора, включая отключённых.
+Для upload MultipartReader с ограниченными заголовками/одной секцией, CSRF только через существующий
+header до чтения формы, Kestrel и Caddy limit10551296 байт; фактическое ограниченное чтение10MiB+1.
+Разрешены JPG/JPEG/PNG, соответствующий MIME, magic bytes и структура контейнера (PNG CRC/chunks/
+IHDR/zlib header/IEND; JPEG frame/tables/scan/markers/EOI). Полного pixel decode, re-encoding,
+санитизации и malware scanning нет. Содержимое всегда недоверенное. Имена отображаемые, до180,
+без controls/format controls/path separators/двойных расширений и опасных символов.
+
+После чтения файла короткая транзакция берёт Ticket FOR NO KEY UPDATE, повторно проверяет ownership,
+считает вложения и вставляет не более пяти. Блокировка не обновляет Ticket xmin/UpdatedAt/status и
+не создаёт TicketHistoryEntry. Deadlock/serialization и конкретные FK races дают409 без auto retry.
+Download проверяет TicketId+AttachmentId, возвращает application/octet-stream, attachment с framework
+encoding filename*, nosniff и no-store; range/static URL/inline preview отсутствуют.
+
+React metadata query содержит ticketId и identity/roles scope, AbortSignal и общий private-cache cleanup.
+File/Blob только в transient component state/локальных переменных, без query/mutation binary cache/storage.
+Свежий CSRF на каждый POST, sync double-submit guard, отмена/late-response guards, retry отсутствует.
+Неопределённый upload блокирует повтор до успешного явного refresh только данного attachments query.
+Создание сохраняет JSON API: Ticket201, затем последовательные отдельные uploads; ошибка останавливает
+последовательность и показывает сохранённый номер/результат каждого файла/переход в карточку.
+Blob download использует существующий Axios и освобождает object URL. Новых зависимостей нет.
+
 ### 6.4. Tasks
 
 Назначение:
@@ -805,7 +837,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage 4.3 — Ticket Comments & History (Implemented / Pending Independent Code Review,26.10.2026). Stage 4.2 принят владельцем в задании 4.3. Основной архитектурный подход сохранён.
+Текущий этап: Stage 4.4 — Secure Ticket Attachments (Implemented / Pending Independent Code Review,27.10.2026). Stage 4.3 принят владельцем в задании 4.4. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 

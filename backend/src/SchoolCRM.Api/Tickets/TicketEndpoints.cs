@@ -9,6 +9,7 @@ public static partial class TicketEndpoints
     public static void MapTicketEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapTicketActivityEndpoints();
+        endpoints.MapTicketAttachmentEndpoints();
         var reads = endpoints.MapGroup("/api/tickets").WithTags("Tickets").RequireAuthorization(AuthorizationPolicies.TicketReader);
         reads.MapGet("/", async ([AsParameters] TicketListQuery query, ClaimsPrincipal user, ITicketService tickets, CancellationToken token) =>
         {

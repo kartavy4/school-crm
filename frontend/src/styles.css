@@ -111,3 +111,5 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
   padding-bottom: 12px;
   overflow-wrap: anywhere;
 }
+.ticket-file-input { max-width: 100%; min-width: 0; }
+.ticket-attachment { overflow-wrap: anywhere; }

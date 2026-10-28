@@ -416,6 +416,60 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UploadedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadedById");
+
+                    b.HasIndex("TicketId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("TicketAttachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketAttachments_Date", "isfinite(\"CreatedAt\")");
+
+                            t.HasCheckConstraint("CK_TicketAttachments_Ids", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND \"TicketId\" <> '00000000-0000-0000-0000-000000000000' AND \"UploadedById\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_TicketAttachments_Name", "\"OriginalFileName\" = btrim(\"OriginalFileName\") AND \"OriginalFileName\" ~ '^[^.[:cntrl:]/\\\\:<>\"|?*⁄∕⧸／＼]+[.](jpg|jpeg|png|JPG|JPEG|PNG|[jJ][pP][eE]?[gG]|[pP][nN][gG])$'");
+                            t.HasCheckConstraint("CK_TicketAttachments_Name_Unicode", "\"OriginalFileName\" !~ U&'[\\0001-\\001F\\007F-\\009F\\00AD\\0600-\\0605\\061C\\06DD\\070F\\0890-\\0891\\08E2\\180E\\200B-\\200F\\202A-\\202E\\2060-\\2064\\2066-\\206F\\FEFF\\FFF9-\\FFFB\\+010000-\\+10FFFF]' AND \"OriginalFileName\" = btrim(\"OriginalFileName\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')");
+
+                            t.HasCheckConstraint("CK_TicketAttachments_Size", "\"SizeBytes\" BETWEEN 1 AND 10485760 AND octet_length(\"Content\") = \"SizeBytes\"");
+
+                            t.HasCheckConstraint("CK_TicketAttachments_Type", "(lower(\"OriginalFileName\") ~ '[.](jpg|jpeg)$' AND \"ContentType\" = 'image/jpeg') OR (lower(\"OriginalFileName\") ~ '[.]png$' AND \"ContentType\" = 'image/png')");
+                        });
+                });
+
             modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketComment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -701,6 +755,21 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EquipmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_Tickets_Equipment_EquipmentId");
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketAttachment", b =>
+                {
+                    b.HasOne("SchoolCRM.Domain.Tickets.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SchoolCRM.Domain.Tickets.TicketComment", b =>

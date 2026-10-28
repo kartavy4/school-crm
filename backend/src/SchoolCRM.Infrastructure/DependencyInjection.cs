@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Equipment.IEquipmentService, Equipment.EquipmentService>();
         services.AddScoped<Application.Equipment.IMaintenanceService, Equipment.MaintenanceService>();
         services.AddScoped<Application.Tickets.ITicketService, Tickets.TicketService>();
+        services.AddScoped<Application.Tickets.ITicketAttachmentService, Tickets.TicketAttachmentService>();
         return services;
     }
 }

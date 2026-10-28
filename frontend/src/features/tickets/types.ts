@@ -47,3 +47,8 @@ export interface TicketHistoryEntry {
   oldAssignee: TicketPerson | null; newAssignee: TicketPerson | null;
 }
 export interface TicketHistoryPage extends TicketActivityQuery { items: TicketHistoryEntry[]; totalCount: number }
+export interface TicketAttachment {
+  id: string; originalFileName: string; contentType: string; sizeBytes: number;
+  uploadedBy: TicketPerson; createdAt: string;
+}
+export interface TicketAttachmentUploadResult { name: string; status: 'uploaded' | 'failed' | 'unknown' | 'notSent' }

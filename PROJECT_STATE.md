@@ -2,10 +2,10 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 4.3 — Ticket Comments & History: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 4.4 — Secure Ticket Attachments: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 27.10.2026
+**Дата:** 28.10.2026
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -21,6 +21,10 @@
 описывают историю; актуальный результат 4.2 — §17. Stage 4 целиком не принят.
 
 **Stage 4.2:** Completed / Accepted — независимый статический Code Review без блокирующих замечаний, приёмка и commit подтверждены владельцем в задании 4.3. Commit `ac603cb` опубликован; GitHub compare с main identical, ahead/behind 0. Старые Pending ниже — история.
+
+**Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании 4.4. Commit `abfa666` проверен на локальном и удалённом main.
+
+**Основной Development:** localhost:8080 обновлён до Stage4.4 28.10.2026 по прямому поручению владельца; backup/миграция/repeat/сохранность/health/HTTP/assets проверены — §25. Публикация исходников в GitHub разрешена тем же поручением. Review/приёмка4.4 ожидаются.
 
 ## 1. Область и история
 
@@ -1947,3 +1951,331 @@ review/окончательной приёмки. Stage4.4 не разрешён
 уточнения NEXT_STEPS/CHATGPT_HANDOFF. Бизнес-код/зависимости/миграции не менялись; прежние результаты
 175 unit/168 PostgreSQL integration и285 frontend, typecheck/build сохранены, тесты повторно
 не запускались без изменений исходников. Backup/секреты/реквизиты/volumes/ключи/логи/ZIP не публикуются.
+
+
+## 24. Stage 4.4 — Secure Ticket Attachments, 27.10.2026
+
+**Статус:** Implemented / Pending Independent Code Review. Владелец подтвердил приёмку4.3,
+независимый review, исправление Medium и повторную проверку в новом задании. Stage4 целиком
+остаётся In Progress до независимого review и ручной приёмки4.4. Stage5 не начат.
+
+### Исходное состояние и границы
+
+Рабочее дерево было чистым, ветка main/HEAD/local origin/main:
+`abfa6669b004eed44d375684f5e2432e8a40c2e3`. Commit содержит4.3 и TicketComments page2→page1 fix.
+`git ls-remote` не смог авторизоваться в HTTPS remote; подключённый GitHub compare HEAD→main
+подтвердил identical/ahead0/behind0. Mandatory docs и фактический Ticket/Comment/History/DbContext/
+CSRF/session/cache/Compose/Caddy код сверены. Старые Pending4.3 приведены к подтверждению владельца.
+
+Изменён только scope4.4: модель/новая таблица/private bytea, три API, React upload/download/create
+integration, security tests и документация. Нет новых бизнес-модулей, сервисов, зависимостей,
+public uploads/inline preview, удаления/замены, thumbnails/OCR/notifications/универсального file manager.
+AGENTS.md/REQUIREMENTS.md, старые migrations, Identity/cookies/auth guards/CSRF/Production HTTPS/
+KnownProxies и исходный Tickets JSON API не менялись. Работа ведётся без commit/push/checkout/reset/clean.
+
+### Модель, миграция и private storage
+
+Domain TicketAttachment с private setters/Create: server Guid, TicketId, UploadedById,
+OriginalFileName1–180, ContentType, SizeBytes, Content byte[], UTC CreatedAt. Нет EF/ASP.NET зависимости.
+Create проверяет IDs/metadata/actual content length. Filename отображаемый, никогда не storage key/path.
+Разрешены JPG/JPEG/PNG; кириллица сохраняется. Запрещены path separators (включая похожие Unicode),
+controls/format controls, пробелы на краях, двойные расширения, угловые скобки/кавычки/двоеточие/|?*.
+
+Миграция `20261027052222_TicketAttachments` добавляет только TicketAttachments с Content=bytea.
+PK, два RESTRICT FK (Tickets/AspNetUsers), required/varchar180/varchar10/timestamptz,
+positive/max10485760-size/octet_length/filename/type/nonempty UUID/finite date checks.
+Отдельный Unicode check согласует C0/C1/format controls/Unicode whitespace и surrogate restriction
+с Domain; PostgreSQL POSIX [:cntrl:] сам по себе не запрещает все эти символы. Два secondary indexes:
+(TicketId ASC,CreatedAt DESC,Id DESC) и UploadedById. Старые таблицы/sequence/xmin не пересоздаются.
+
+Метаданные и bytes находятся в одной строке/одной транзакции PostgreSQL. Нет отдельного volume,
+filesystem uploads или синхронизации двух хранилищ. List DTO projection явно выбирает только
+id/name/type/size/uploadedBy{id,displayName}/createdAt; bytea не попадает в обычную карточку/список.
+Порядок CreatedAt DESC,Id DESC; JOIN имени автора без N+1 и без фильтра IsActive автора.
+Имена текущие, стабильный uploader UUID сохраняется. Все async I/O принимают CancellationToken.
+
+### API, ownership и защита содержимого
+
+- GET /api/tickets/{id}/attachments → массив metadata, максимум5.
+- POST /api/tickets/{id}/attachments → один multipart file,201 metadata без ложного Location.
+- GET /api/tickets/{id}/attachments/{attachmentId}/download → ограниченные binary bytes.
+
+Все endpoints наследуют TicketReader. Teacher/Teacher+Manager только свои, Admin и Admin-комбинации
+все; чужой Ticket404, Manager-only403, anonymous401. Download проверяет TicketId+AttachmentId;
+право uploader само по себе не даёт доступа. Отключение автора не удаляет файл и не ограничивает
+доступ читателя родителя. Существующие IsActive/stamp/MustChangePassword/cookie guards сохранены.
+
+Загрузка: существующий identity-bound CSRF header обязателен до чтения формы, чтобы antiforgery
+не переходил к form buffering. MultipartReader с bounded boundary/headers/section body, без temp
+files и IFormFile model binding. Не JSON/Base64. Дополнительный form part/поле/файл отклоняется
+до SaveChanges, что также исключает mass assignment Id/TicketId/uploader/time/size/type из form fields.
+OpenAPI описывает object с единственным binary полем file; envelope существует только для схемы.
+
+Лимит Kestrel и Caddy10551296 байт (10MiB+64KiB overhead). Файл читается ограниченными64KiB chunks,
+счётчик фактических байтов останавливает max+1 независимо от Content-Length. Capacity memory buffer
+ограничена10MiB, нулевые файлы запрещены, более одного файла на запрос не сохраняется.
+Расширение и заявленный MIME должны совпасть, затем проверяются magic и структура контейнера:
+PNG bounds/CRC/IHDR/dimensions/color-depth/chunk order/critical chunks/zlib header/IDAT/IEND;
+JPEG frame/dimensions/quantization+Huffman tables/scans/entropy marker boundaries/EOI.
+Нет полного pixel decode, проверки изображения как визуального объекта, re-encoding/удаления
+EXIF/очистки содержимого или malware scanning. Корректный контейнер остаётся недоверенным binary.
+
+Скачивание принудительно `Content-Disposition: attachment`, безопасное framework-encoded
+filename/filename*, `application/octet-stream`, `nosniff`, `no-store`, без ranges/inline rendering.
+Публичного static endpoint/папки нет. HTML filenames не исполняются; UI выводит text nodes.
+Ошибки400/401/403/404/409/413/415/500 безопасны, без SQL/paths/stack/body/file bytes в ответах/логах.
+
+### Атомарность, concurrency и сохранение Stage 4.3
+
+После чтения/валидации файла короткая транзакция берёт Ticket FOR NO KEY UPDATE, повторно проверяет
+ownership, считает дочерние строки и вставляет только если count<5. Две/восемь параллельных загрузок
+при4 файлах не сохраняют6-й:1 успех, остальные409. Row lock не выполняет UPDATE и не меняет Ticket
+xmin/UpdatedAt/Status/Priority/Assignee. DB failure и cancellation откатывают сохранение целиком;
+нет строки metadata без Content. Конкретные FK races/deadlock/serialization дают409 без auto retry.
+
+TicketComment/TicketHistoryEntry и их семантика не менялись. Upload не создаёт фиктивное событие,
+comments/history/status processing работают как прежде. Старые integration suites изменены только
+в ожидаемом числе migrations8→9; бизнес assertions сохранены. Сохранность13 прежних таблиц,
+sequence, старых comments/history, keys и бизнес-версии проверяется миграционными/HTTP тестами.
+
+### React и неопределённые результаты
+
+В TicketDetails добавлена отдельная секция «Вложения»: loading/empty/error/retry, имя/size/автор/
+локальная дата, защищённое «Скачать», явный выбор+upload, process/success/validation/limit states.
+Query key содержит ticketId+identity/roles/must-change scope; GET AbortSignal, общий private-cache
+cleanup, cancel/unmount/session guards. File/Blob существуют только в transient component state/
+локальных переменных; binary отсутствуют в query/mutation caches и local/sessionStorage.
+Downloads используют existing Axios с cookies, Blob не кешируется, object URL освобождается.
+401 и password_change_required следуют прежнему auth flow, обычный403 не logout.
+
+Свежий CSRF на каждый POST, synchronous double-submit guard, никаких automatic POST retries.
+Unknown/network/5xx/409 блокируют повторную отправку до успешного явного refresh attachments этой
+заявки. Неуспешный refresh оставляет warning/выбранный файл; comments refresh не снимает блокировку.
+После подтверждённого201 очищается file input и инвалидируются только attachments данного Ticket.
+
+Создание сохранило JSON API: только после Ticket201 выбранные файлы отправляются последовательно.
+Ticket create failure/unknown не запускает uploads. Ошибка файла останавливает очередь; номер
+сохранённой заявки и отдельные uploaded/failed/unknown/notSent результаты показаны честно, есть
+переход в карточку. Неизвестный upload не повторяется. Никакой распределённой транзакции или
+exactly-once/idempotency не добавлено; abort не отменяет уже выполненный сервером commit.
+
+### Фактические проверки и первые неудачные прогоны
+
+| Проверка финальных исходников | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Unit tests | 210 | 0 | 0 |
+| Полный настоящий PostgreSQL integration harness | 198 | 0 | 0 |
+| Полный frontend suite (19 файлов) | 319 | 0 | 0 |
+
+`dotnet restore --locked-mode`, build(0 warnings/0 errors), EF has-pending-model-changes=false,
+`npm ci`, typecheck, production build, npm audit(0 vulnerabilities), Compose config/build,
+Caddy2.11.7 validate, health и `git diff --check` — Passed. Зависимости/lockfiles не менялись.
+35 новых unit/30 integration/34 frontend cases дополняют прежние175/168/285 без удаления проверок.
+Тесты используют только сгенерированные1×1 PNG/JPEG; малых бинарных fixture в Git нет.
+
+PostgreSQL: upload/download/list RBAC всех ролей/комбинаций/ownership; disabled/revoked/password;
+CSRF missing/invalid/foreign/valid; allowlist form fields; fake MIME/signature/forbidden formats;
+empty/1byte/exact10MiB/oversize; traversal/HTML/CRLF/NUL/Unicode controls; stable metadata JOIN,
+без Content в list SQL;5/6/8-parallel-at4; actual byte round-trip/headers/Cyrillic name;
+disabled uploader; cancellation/DB failure/no orphan; unchanged Ticket response/xmin/history.
+Upgrade4.3/repeat, fingerprints13 прежних таблиц/sequence/comments/history, model false,
+SQL metadata/Unicode constraints, RESTRICT FK и новый schema/индексы — Passed.
+
+Frontend: JPG/PNG, size/type/name/limit validation, metadata/plain-text names, API Blob/download
+failure/revoke URL, fresh CSRF/GET signal/no retries, sync guard, unknown outcome + unrelated refresh/
+failed refresh/blocked pending refresh/successful own refresh, identity/logout/late response/unmount,
+sequential create uploads и partial unknown/notSent/failed Ticket creation — Passed.
+
+Первый backend прогон:210 unit passed,194 integration passed/2 failed/0 skipped. Оба failures —
+Npgsql connection timeout при открытии новых disposable БД в прежних Authentication/Processing cases,
+не attachment assertions. После повторного полного запуска под временным `caffeinate -i` —196/196
+passed; после дополнительных cancellation/malformed multipart/Unicode checks и финального OpenAPI
+уточнения —198/198 passed. Таймауты/maxWorkers/auth protections не ослаблялись. Первоначальный
+frontend-набор285/285 passed. В новом focused наборе33 passed/1 failed: test selector не находил
+upload button с loading icon. Добавлен стабильный aria-label; финальный полный319/319 passed.
+
+Первый EF CLI вызов с API startup не прошёл из-за отсутствующего Design reference в API.
+Использован существующий Infrastructure startup/design-time factory; новых пакетов нет.
+Caddy validate/Compose build прошли без изменения инфраструктурного стека. HTTP Equipment/
+Maintenance прошли с первого действительного fixture-запуска. Один запуск указал неверный путь
+credentials и завершился до login/мутаций; после точного пути повтор успешен. Classrooms suite
+сначала получил штатный auth429 после предыдущих частых входов; повтор в новом окне прошёл.
+Попытка attachment smoke до завершения Tickets smoke остановилась на отсутствии созданного
+credentials file; после Tickets suite все prerequisites и attachment smoke прошли.
+При read-only проверке основной схемы одна SQL-команда имела ошибку shell quoting; повтор через
+stdin подтвердил8 migrations/отсутствие TicketAttachments. Никаких DDL/DML эта проверка не выполняла. Один финальный attachment smoke после пересоздания
+fixture API получил terminated/socket error при чтении HTTP-ответа; повтор на тех же финальных
+исходниках прошёл, затем общий smoke и проверка точных assets/OpenAPI также прошли.
+
+### Docker, HTTP и настоящий браузер
+
+Изолированная fixture на localhost:18080 использовала отдельный project/network/tmpfs PostgreSQL,
+временный key ring и вымышленные credentials вне Git. Основные ресурсы Compose не использовались.
+Новые образы проверены через Caddy; index.html/JS/CSS побайтно совпали с frontend/dist.
+OpenAPI проверен с корректным multipart object/file. После уточнения Unicode check новая миграция
+повторно применялась свежим PostgreSQL harness; ранее поднятая disposable browser fixture отдельно
+получила тот же новый check без удаления данных. Основной БД это не касается.
+
+Общий HTTP smoke; Equipment поиск/CRUD и Maintenance; Classrooms CRUD/RBAC; Tickets creation/
+parallel numbers/list/detail/ownership/processing/no-op/stale409/comments/history; Users create/
+required-change/login/logout и полный Users lifecycle integration suite — Passed.
+`scripts/smoke-ticket-attachments.mjs` через реальный Caddy проверил multipart/CSRF/RBAC,
+metadata без bytes, download byte equality/headers, exact10MiB/oversize413, chunked upload без
+Content-Length, разрыв незавершённого multipart без записи, concurrent5-limit, unchanged xmin/
+history, затем status/comment/history и logout. Финальный smoke выполнен на последних API/schema.
+
+Browser flow (последний frontend/API, только synthetic data): Teacher выбрал JPG+PNG при создании,
+получил реальный номер и2 подтверждения, открыл карточку и скачал оба. Downloaded bytes сравнены
+с synthetic originals и совпали. Admin открыл эту же заявку, скачал оба (также byte equality),
+изменил статус на InProgress и написал комментарий. Teacher после повторного входа увидел ответ
+и событие статуса. Foreign Teacher+Manager получил404/reload без private filenames; Manager-only
+получил ограничение. Logout удалил прежние filenames из DOM. На320×760/1280×800 после завершения
+responsive layout documentWidth=viewportWidth; скриншоты сохранены вне Git. Первый замер сразу
+после resize дал transient333 при320, после layout320; постоянного переполнения нет.
+Браузерная автоматизация один раз столкнулась с заменой Ant Select DOM node; свежий AX snapshot
+и клавиатурный ArrowDown позволили выбрать категорию. Изменения production кода ради этого не делались.
+
+### Основное окружение, ограничения и ручная приёмка
+
+Read-only подтверждение основной БД:8 migrations, последняя20261026120215_TicketCommentsAndHistory,
+таблицы TicketAttachments нет. Миграция4.4 туда не применялась. Основные пользователи/пароли/роли/
+Tickets/comments/history/volumes/Data Protection keys/контейнеры не изменялись. localhost:8080
+остаётся4.3. Сборка новых образов не выполняет основной up: не разворачивать их против основной
+схемы4.3 без отдельного разрешения/backup/явной миграции. Startup auto migration отсутствует.
+
+Backup pg_dump включает bytea и растёт до50MiB на заявку+overhead. Перед реальными вложениями
+отдельно проверить полный restore и побайтную целостность файлов, ёмкость/время/retention.
+Полное восстановление рабочего backup, representative load, Production HTTPS/certificates/firewall/
+network policy/реальные данные/рабочий login владельца — Not Verified. Независимый review и ручная
+приёмка4.4 ожидаются. Container validation не является malware scanning/full pixel decode;
+re-encoding/metadata stripping нет. Exactly-once нет; manual retry только после проверки списка.
+Текущие имена не snapshots. Vite large chunk/fsevents warnings прежние, audit0.
+
+Ручной checklist владельца (подробно README «Безопасные вложения — Stage4.4»):
+
+1. Teacher: создать вымышленную заявку с JPG+PNG, проверить номер/результаты, список/reload/download.
+2. Admin: увидеть/скачать/прикрепить файл; status/comment; Teacher увидеть ответ/history.
+3. Чужой Teacher/Teacher+Manager404, Manager-only403, anonymous401; logout/смена identity/required-change.
+4. Запрещённые типы/fake MIME/повреждённое содержимое/0byte/10MiB/oversize/unsafe name/шестой файл.
+5. Unknown upload → failed refresh остаётся locked → successful attachments refresh показывает результат;
+   partial create upload не отменяет созданную заявку и не повторяет POST.
+6.320×760/1280×800/клавиатура и прежние модули; независимый review и решение о приёмке.
+
+Следующий шаг — независимый Code Review ZIP и ручная приёмка. Stage4 не помечен Accepted автоматически.
+Stage5.1 — следующий план ROADMAP, не начат/не разрешён. Commit/push/основная миграция отдельными
+поручениями. Предлагаемый commit: `feat: add secure ticket attachments`.
+
+Технические первоисточники для проверок форматов и лимитов:
+[PNG specification](https://www.w3.org/TR/png-3/),
+[Kestrel body limits](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel/options?view=aspnetcore-10.0),
+[Caddy request_body](https://caddyserver.com/docs/caddyfile/directives/request_body).
+
+
+### Файлы и итог Git
+
+45 файлов: 26 modified + 19 untracked; staged0. HEAD/main остаются
+`abfa6669b004eed44d375684f5e2432e8a40c2e3`. Commit/push/branch changes/index/reset/clean не выполнялись.
+Полный перечень (M — modified, ?? — новый):
+
+```text
+ M ARCHITECTURE.md
+ M CHATGPT_HANDOFF.md
+ M NEXT_STEPS.md
+ M PROJECT_STATE.md
+ M README.md
+ M ROADMAP.md
+ M backend/src/SchoolCRM.Api/Tickets/TicketEndpoints.cs
+ M backend/src/SchoolCRM.Infrastructure/DependencyInjection.cs
+ M backend/src/SchoolCRM.Infrastructure/Persistence/AppDbContext.cs
+ M backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+ M backend/tests/SchoolCRM.IntegrationTests/MaintenanceEndpointTests.cs
+ M backend/tests/SchoolCRM.IntegrationTests/SchoolCRM.IntegrationTests.csproj
+ M backend/tests/SchoolCRM.IntegrationTests/TicketActivityEndpointTests.cs
+ M backend/tests/SchoolCRM.IntegrationTests/TicketEndpointTests.cs
+ M backend/tests/SchoolCRM.IntegrationTests/TicketProcessingEndpointTests.cs
+ M backend/tests/SchoolCRM.IntegrationTests/UserManagementEndpointTests.cs
+ M backend/tests/SchoolCRM.UnitTests/SchoolCRM.UnitTests.csproj
+ M frontend/Caddyfile
+ M frontend/src/features/tickets/components/TicketCreateForm.tsx
+ M frontend/src/features/tickets/components/TicketDetails.tsx
+ M frontend/src/features/tickets/components/TicketsPage.tsx
+ M frontend/src/features/tickets/hooks/useCreateTicket.ts
+ M frontend/src/features/tickets/hooks/useTickets.ts
+ M frontend/src/features/tickets/types.ts
+ M frontend/src/styles.css
+ M frontend/src/test/ticketsServer.ts
+?? backend/src/SchoolCRM.Api/Tickets/TicketAttachmentEndpoints.cs
+?? backend/src/SchoolCRM.Application/Tickets/TicketAttachmentContracts.cs
+?? backend/src/SchoolCRM.Application/Tickets/TicketAttachmentUpload.cs
+?? backend/src/SchoolCRM.Application/Tickets/TicketImageValidation.cs
+?? backend/src/SchoolCRM.Domain/Tickets/TicketAttachment.cs
+?? backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/TicketAttachmentConfiguration.cs
+?? backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261027052222_TicketAttachments.Designer.cs
+?? backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/20261027052222_TicketAttachments.cs
+?? backend/src/SchoolCRM.Infrastructure/Tickets/TicketAttachmentService.cs
+?? backend/tests/SchoolCRM.IntegrationTests/TicketAttachmentEndpointTests.cs
+?? backend/tests/SchoolCRM.UnitTests/TicketAttachmentTests.cs
+?? backend/tests/TicketImageFixtures.cs
+?? frontend/src/features/tickets/api/attachments.test.ts
+?? frontend/src/features/tickets/api/attachments.ts
+?? frontend/src/features/tickets/components/TicketAttachments.test.tsx
+?? frontend/src/features/tickets/components/TicketAttachments.tsx
+?? frontend/src/features/tickets/hooks/useTicketAttachments.ts
+?? scripts/smoke-ticket-attachments.mjs
+?? scripts/ticket-images.mjs
+```
+
+После smoke/browser отдельная disposable fixture, её сети/tmpfs/credentials/синтетические файлы
+удалены штатным cleanup scripts/auth-browser-environment.mjs. Основные3 контейнера остались healthy.
+Review ZIP создаётся вне Git только из tracked и новых неигнорируемых source/docs файлов; без
+.env/секретов/дампов/keys/credentials/runtime logs/dist/node_modules/bin/obj/реальных вложений.
+
+
+## 25. Основной localhost:8080 обновлён до Stage 4.4; публикация разрешена — 28.10.2026
+
+Владелец прямо поручил применить миграции к основной БД, обновить приложение на8080 и опубликовать
+текущий результат в https://github.com/kartavy4/school-crm. Разрешены commit
+`feat: add secure ticket attachments` и fast-forward публикация main. Это разрешение на deployment/
+публикацию; подтверждения независимого review и окончательной приёмки4.4 не поступало.
+Stage4.4 остаётся Implemented / Pending Independent Code Review, Stage5 не начат.
+
+- До изменений main/HEAD/local origin/main `abfa6669b004eed44d375684f5e2432e8a40c2e3`;
+  подключённый GitHub compare→main identical,ahead0/behind0. Все248 source/docs files побайтно
+  совпали с созданным Stage4.4 review ZIP;45 рабочих изменений — прежняя реализация4.4.
+  Незнакомых изменений нет. Commit/push выполняются только после этого нового поручения.
+- Docker Desktop был остановлен. Запущен штатным `docker desktop start`; прежние3 контейнера
+  поднялись healthy. Compose config/build Passed. Исходники, зависимости, migrations и бизнес-код
+  этого задания не менялись; добавлены только фактические сведения deployment и разрешение публикации.
+- Основной API кратковременно остановлен для согласованного снимка. PostgreSQL не останавливался,
+  не пересоздавался; DB container ID/mounts, прежние image IDs, API mounts и агрегированный hash
+  key ring сохранены вне Git без вывода секретов. Установлены ровно8 прежних migrations схемы4.3.
+- Создан защищённый pg_dump -Fc вне Git:
+  `/Users/maksimbarannikov/.local/share/schoolcrm/backups/20261028141638-before-ticket-attachments-dkx5jp0k/schoolcrm.dump`
+  (43295 байт, каталог0700/файл0600). Архив pg_restore --list проверен:13 прежних
+  TABLE DATA entries на месте. Полное восстановление этого рабочего backup отдельно не выполнялось.
+  Dump, archive index, snapshots и CLI logs находятся только в защищённом каталоге.
+- `docker compose run --rm --no-deps schoolcrm-api --migrate-database` явно выполнен дважды.
+  Добавлена только20261027052222_TicketAttachments, всего9 migrations; повтор без изменений.
+  После каждого запуска совпали count+агрегированные fingerprints13 прежних таблиц (7 Identity,
+  Classrooms, Equipment, EquipmentMaintenanceRecords, Tickets, TicketComments, TicketHistoryEntries),
+  last_value/is_called TicketNumbers и fingerprint Ticket Id+xmin. Старые данные не изменялись.
+  Новая TicketAttachments пуста, Content=bytea,2 RESTRICT FK/2 secondary indexes/6 checks проверены.
+- Обновлены только API/web: `docker compose up -d --no-deps --no-build --wait schoolcrm-api schoolcrm-web`.
+  Все3 сервиса healthy. DB container/mounts, API Data Protection mount и hash прежнего key ring
+  остались идентичными. Рабочие пользователи/пароли/роли/заявки/комментарии/история не менялись.
+- Основной HTTP smoke на http://127.0.0.1:8080 Passed: live/ready, API404/405, auth/CSRF, anonymous
+  restrictions и SPA routes. OpenAPI содержит attachments GET/POST и download GET, upload schema —
+  object/file. Новые GET/download anonymous401/no-store. Отдаваемые index.html/JS/CSS побайтно
+  соответствуют текущему web image. После startup/smoke прежние data/sequence/xmin также неизменны.
+- Авторизованные upload/download/RBAC/browser flows проверены на той же реализации в disposable
+  окружении при разработке (§24); рабочий login владельца и реальные файлы в этом задании не
+  использовались. Прежние210 unit/198 PostgreSQL integration/319 frontend Passed сохранены:
+  бизнес-код не менялся, повторный полный suite не запускался без необходимости.
+- Публикуются только source/docs/tests в указанном репозитории. Backup/.env/credentials/keys/
+  runtime logs/реальные вложения/review ZIP не входят в Git. Авторизована fast-forward публикация
+  существующего main; reset/clean/force push/переключение ветки не разрешены и не применяются.
+
+Открыть http://localhost:8080/tickets и обновить прежнюю вкладку ⌘⇧R. Старый disposable18080 этим
+заданием не запускается. Исторические сведения §24 о основной схеме4.3 теперь заменены этим отчётом.
+Deployment не заменяет review/приёмку. Production HTTPS/firewall/certificates/network/load/full restore
+рабочего backup остаются отдельными условиями; Stage5 не начинать без нового поручения.

@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { apiClient } from '../api/client';
 import { httpError, testUser } from './authServer';
 import { mockEquipmentServer } from './equipmentServer';
-import type { TicketCreatedResponse, TicketDetail, TicketPerson, TicketComment, TicketHistoryEntry } from '../features/tickets/types';
+import type { TicketCreatedResponse, TicketDetail, TicketPerson, TicketComment, TicketHistoryEntry, TicketAttachment } from '../features/tickets/types';
 
 export const testTicket: TicketDetail = {
   id: 'ticket-42', number: 'IT-000042', title: 'Принтер с ошибкой', description: 'Проверка <script>text</script>\nВторая строка',
@@ -14,7 +14,7 @@ export const testTicket: TicketDetail = {
 };
 export function mockTicketsServer() {
   const existing = mockEquipmentServer();
-  const tickets = { comments: [] as (TicketComment & { ticketId: string })[], history: [] as (TicketHistoryEntry & { ticketId: string })[], commentError: null as unknown, activityError: null as unknown, beforeComment: null as ((config: AxiosRequestConfig) => Promise<void>) | null, error: null as unknown, readError: null as unknown, updateError: null as unknown, status: 201, number: 'IT-000847', created: [] as TicketCreatedResponse[], items: [] as TicketDetail[],
+  const tickets = { attachments: [] as (TicketAttachment & { ticketId: string })[], attachmentError: null as unknown, attachmentReadError: null as unknown, downloadError: null as unknown, beforeAttachment: null as ((config: AxiosRequestConfig) => Promise<void>) | null, beforeAttachmentRead: null as ((config: AxiosRequestConfig) => Promise<void>) | null, comments: [] as (TicketComment & { ticketId: string })[], history: [] as (TicketHistoryEntry & { ticketId: string })[], commentError: null as unknown, activityError: null as unknown, beforeComment: null as ((config: AxiosRequestConfig) => Promise<void>) | null, error: null as unknown, readError: null as unknown, updateError: null as unknown, status: 201, number: 'IT-000847', created: [] as TicketCreatedResponse[], items: [] as TicketDetail[],
     candidates: [{ id: testUser.id, displayName: 'IT-администратор' }, { id: 'admin-2', displayName: 'Второй администратор' }] as TicketPerson[],
     beforeRequest: null as ((config: AxiosRequestConfig) => Promise<void>) | null,
     beforeRead: null as ((config: AxiosRequestConfig) => Promise<void>) | null,
@@ -33,6 +33,19 @@ export function mockTicketsServer() {
         return response({ items: all.slice((params.page - 1) * params.pageSize, params.page * params.pageSize), ...params, totalCount: all.length });
       }
       const visible = tickets.items.filter(ticket => user.roles.includes('Admin') || ticket.author.id === user.id);
+      const attachmentPath = config.url?.match(/^\/tickets\/(.+)\/attachments(?:\/(.+)\/download)?$/);
+      if (attachmentPath) {
+        if (!visible.some(t => t.id === attachmentPath[1])) throw httpError(404);
+        if (attachmentPath[2]) {
+          if (tickets.downloadError) throw tickets.downloadError;
+          const file = tickets.attachments.find(a => a.id === attachmentPath[2] && a.ticketId === attachmentPath[1]);
+          if (!file) throw httpError(404);
+          return response(new Blob(['synthetic download'], { type: 'application/octet-stream' }));
+        }
+        await tickets.beforeAttachmentRead?.(config);
+        if (tickets.attachmentReadError) throw tickets.attachmentReadError;
+        return response(tickets.attachments.filter(a => a.ticketId === attachmentPath[1]));
+      }
       const activity = config.url?.match(/^\/tickets\/(.+)\/(comments|history)$/);
       if (activity) {
         if (!visible.some(t => t.id === activity[1])) throw httpError(404);
@@ -63,6 +76,16 @@ export function mockTicketsServer() {
       if (config.url.endsWith('/assignee')) ticket.assignee = tickets.candidates.find(p => p.id === body.assignedToId) ?? null;
       ticket.version++; ticket.updatedAt = '2026-10-26T09:00:00Z';
       return response({ ...ticket });
+    }
+    if (config.url?.endsWith('/attachments')) {
+      if (!user.roles.some(role => role === 'Teacher' || role === 'Admin')) throw httpError(403);
+      const ticket = tickets.items.find(t => config.url === `/tickets/${t.id}/attachments` && (user.roles.includes('Admin') || t.author.id === user.id));
+      if (!ticket) throw httpError(404);
+      await tickets.beforeAttachment?.(config); if (tickets.attachmentError) throw tickets.attachmentError;
+      const file = (config.data as FormData).get('file') as File;
+      const attachment = { id: `attachment-${tickets.attachments.length}`, ticketId: ticket.id, originalFileName: file.name,
+        contentType: file.type, sizeBytes: file.size, uploadedBy: { id: user.id, displayName: user.displayName }, createdAt: '2026-10-27T09:00:00Z' };
+      tickets.attachments.unshift(attachment); return response(attachment, 201);
     }
     if (config.url?.endsWith('/comments')) {
       if (!user.roles.some(role => role === 'Teacher' || role === 'Admin')) throw httpError(403);

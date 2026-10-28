@@ -13,7 +13,8 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 3.4:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 4.1.
 **Stage 4.1:** Completed / Accepted — независимый Code Review и окончательная приёмка подтверждены владельцем в задании4.2.
 **Stage 4.2:** Completed / Accepted — review и приёмка подтверждены владельцем в задании 4.3; commit `ac603cb`.
-**Текущий этап:** Stage 4.3 — Комментарии и история: Implemented / Pending Independent Code Review.
+**Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании4.4; commit `abfa666`.
+**Текущий этап:** Stage 4.4 — Secure Ticket Attachments: Implemented / Pending Independent Code Review.
 
 ## Реализовано
 
@@ -1315,3 +1316,125 @@ exactly-once/idempotency нет; abort не отменяет уже принят
 npm fsevents warnings прежние. Production TLS/сертификаты/firewall/сеть/нагрузка/full restore,
 рабочий login владельца и приёмка4.3 не проверены. Следующий план — Stage4.4 Attachments, не начат.
 Предлагаемый commit после приёмки: `feat: add ticket comments and change history`.
+
+
+## Безопасные вложения — Stage 4.4
+
+**Implemented / Pending Independent Code Review — 27.10.2026.** Stage4.3 Completed / Accepted
+по подтверждению владельца: независимый review, исправление Medium и повторная проверка завершены.
+Актуальный source baseline `abfa666` проверен с GitHub main. Исторические Pending4.3 выше описывают
+первоначальные итерации. Stage4 целиком ожидает review/приёмки; Stage5 не начат.
+
+В карточке заявки появилась секция «Вложения»: имя, размер, текущий автор и локальная дата,
+выбор фотографии, явная загрузка, обновление списка и защищённое скачивание. При создании можно
+выбрать до5 фотографий. Сначала прежний JSON POST сохраняет Ticket; затем отдельные multipart
+POST отправляются последовательно. После ошибки очередь останавливается: показаны настоящий
+номер заявки, подтверждённые/отклонённые/неизвестные/неотправленные файлы и переход в карточку.
+Сохранённая заявка не объявляется неуспешной из-за ошибки вложения. File objects живут только
+в памяти открытой формы; после ухода/logout/смены identity прежнее состояние очищается.
+
+| Endpoint | Контракт |
+|---|---|
+| GET /api/tickets/{id}/attachments | Массив `{id,originalFileName,contentType,sizeBytes,uploadedBy:{id,displayName},createdAt}`, CreatedAt DESC/Id DESC, без байтов |
+| POST /api/tickets/{id}/attachments | `multipart/form-data`, ровно один файл в поле `file`, header CSRF;201 metadata без Location |
+| GET /api/tickets/{id}/attachments/{attachmentId}/download | Бинарный ответ только после проверки родительской заявки и принадлежности вложения |
+
+Teacher/Teacher+Manager: только собственные заявки; Admin/Admin+Teacher/Admin+Manager: все заявки;
+Manager-only403, anonymous401, чужая/недоступная заявка или несовпадающий AttachmentId404.
+Отключение автора вложения не уничтожает файл и не ограничивает права читателя родительской заявки.
+MustChangePassword/IsActive/SecurityStamp/cookies/HTTPS/KnownProxies/no-store сохранены.
+
+Разрешены только `.jpg`/`.jpeg` + `image/jpeg` и `.png` + `image/png` (расширения без учёта регистра).
+Размер1–10485760 байт, максимум5 вложений на Ticket. Имена1–180 символов, без пробелов на краях,
+управляющих/форматирующих символов, компонентов пути, косых/обратных/похожих Unicode разделителей,
+двоеточия/угловых скобок/кавычек и двойных расширений (`a.exe.jpg` тоже запрещён).
+Проверки backend: расширение/MIME, фактически прочитанные байты, сигнатура и структура контейнера.
+PNG: IHDR/dimensions/color depth/chunk bounds/order/CRC/critical chunks/zlib header/IDAT/IEND;
+JPEG: frame/dimensions/tables/scan/entropy boundaries/markers/EOI. Полного pixel decode, проверки
+визуального содержимого, re-encoding, очистки метаданных или malware scanning нет. Файл остаётся
+недоверенным. Сервер и браузер не исполняют его: только attachment, application/octet-stream,
+X-Content-Type-Options:nosniff, Cache-Control:no-store, framework-encoded filename/filename*.
+Нет static uploads/public URLs, inline preview, Base64 JSON, удаления/замены файлов.
+
+Хранение: существующая PostgreSQL, TicketAttachments.Content=bytea, метаданные и содержимое одной
+транзакцией. Никакого нового сервиса/volume/файлового пути. Список/обычная карточка не выбирают bytea.
+После ограниченного чтения короткая транзакция блокирует Ticket FOR NO KEY UPDATE, проверяет
+ownership/count и вставляет файл. Из8 concurrent uploads при4 файлах сохраняется ровно1; остальные409.
+Ticket xmin/UpdatedAt/status/history не меняются. Cancellation/DB failure откатывают сохранение.
+Схема4.3 сохраняется; история4.3 не дополняется фиктивными событиями прикрепления.
+
+ASP.NET использует потоковый MultipartReader без IFormFile buffering/temp files, bounded headers,
+ровно один file part. CSRF проверяется по существующему header до чтения формы. Kestrel и Caddy
+ограничивают request body10551296 байт (10МиБ+64КиБ overhead), фактический файл читается до max+1.
+Нельзя обойти лимит отсутствующим Content-Length. Ошибки400/401/403/404/409/413/415/безопасный500.
+Abort клиента не гарантирует отмены уже принятого server commit. UI никогда автоматически не
+повторяет POST; после неизвестного результата/5xx/409 повтор блокируется до успешного явного
+обновления вложений этой заявки. Ошибка refresh оставляет предупреждение и выбранный файл.
+Не делайте повтор, пока не проверили список. Binary download не хранится в TanStack Query;
+object URL освобождается.401/required-password используют прежний auth flow, обычный403 не logout.
+
+### Миграция, основное окружение и backup
+
+Новая `20261027052222_TicketAttachments` создаёт только одну таблицу: PK, два RESTRICT FK на Tickets/
+AspNetUsers, required/varchar180/varchar10/timestamptz/bytea, проверки имён/типов/size/octet_length/
+непустых UUID/finite dates; индексы(TicketId ASC,CreatedAt DESC,Id DESC) и UploadedById.
+Upgrade4.3/repeat/HasPendingModelChanges=false, fingerprints13 прежних таблиц/sequence, comments/
+history, DB constraints и FK проверены только на disposable PostgreSQL. Старые migrations не менялись.
+
+**Основные Development-БД и localhost:8080 обновлены до Stage4.4 28.10.2026** по отдельному
+поручению владельца. Защищённый backup вне Git, migrate/repeat и сохранность13 прежних таблиц/
+sequence/xmin/keys/mounts,9 migrations, health/HTTP/OpenAPI/current assets проверены — PROJECT_STATE §25.
+Рабочие пользователи/пароли/роли/Tickets/comments/history не менялись. Открыть
+http://localhost:8080/tickets и обновить старую вкладку ⌘⇧R. Предыдущая запись об основной4.3
+в первоначальном отчёте реализации — историческая. Commit и публикация в GitHub разрешены
+тем же новым поручением; независимый review/приёмка4.4 ожидаются.
+Для следующих обновлений по отдельному поручению: согласованный защищённый pg_dump, snapshots
+прежних данных/sequence/xmin/keys, только ожидаемые новые migrations и repeat, проверка данных,
+затем обновление API/web и smoke. Startup не применяет миграции автоматически. Не выполнять
+операции удаления volumes/сброса БД.
+
+pg_dump включает bytea автоматически. Backup может расти до50МиБ на заявку плюс служебные данные.
+Учесть свободное место, время backup/restore и retention. Перед реальными вложениями отдельно
+проверить **полное восстановление**, включая побайтную целостность вложений; pg_restore --list
+этого не доказывает. Production HTTPS/trusted certificates/firewall/network rules/approved data
+остаются обязательными условиями пилота и отдельно не проверены этой итерацией.
+
+### Проверки и ручная приёмка
+
+Команды restore/build/test/npm/Compose из раздела4.3 сохраняются. Дополнительный HTTP smoke после
+`smoke-equipment`, `smoke-classrooms` и `smoke-tickets`, только с credentials новой disposable fixture:
+
+```bash
+SCHOOLCRM_URL=http://localhost:18080 \
+SCHOOLCRM_TEST_CREDENTIALS='<fixture/credentials.json>' \
+node scripts/smoke-ticket-attachments.mjs
+```
+
+Equipment smoke запускайте первым на свежей fixture; между auth-heavy suites при429 дождитесь
+нового минутного окна. Все данные/изображения синтетические, credentials/images остаются вне Git.
+Attachment smoke проверяет также chunked upload без Content-Length и обрыв незавершённого multipart.
+Итог: **210 unit /198 PostgreSQL integration /319 frontend passed,0 failed/skipped**; locked restore/
+build/model/npm ci/typecheck/build/audit0/Compose config/build/Caddy validate/health/HTTP passed.
+Реальный браузер: Teacher create с JPG+PNG → два confirmed uploads → побайтное скачивание обоих;
+Admin оба downloads/status/comment → Teacher reply/history; foreign Teacher+Manager404/reload,
+Manager-only restriction, logout без прежних private filenames.320×760/1280×800 без page overflow.
+Детали первых неудачных запусков, точный перечень файлов и известные ограничения — PROJECT_STATE §24.
+
+Checklist владельца:
+
+1. На disposable окружении создать вымышленную заявку с JPG и PNG, увидеть настоящий номер и
+   подтверждённый результат каждого файла; открыть карточку, обновить страницу, скачать оба файла.
+2. Admin: открыть ту же заявку, скачать/добавить фотографию, изменить статус, написать комментарий;
+   Teacher: увидеть статус/историю/ответ. Добавление файла не меняет время обработки/историю.
+3. Чужой Teacher/Teacher+Manager:404; Manager-only403; anonymous401. После logout/смены пользователя
+   прежние имена и файлы не видны. Проверить required-change/disabled/revoked sessions.
+4. Проверить0байт, SVG/HTML/документ, неверный MIME, повреждённый JPEG/PNG, путь/CRLF/двойное
+   расширение, границу10МиБ/превышение и шестой файл. Ошибки не добавляют записи.
+5. Потерять ответ upload: предупреждение и блокировка повторного POST; неуспешный refresh не
+   снимает блокировку; после успешного обновления проверить список и решать о ручном повторе.
+   При частичной ошибке создания заявка остаётся созданной, оставшиеся файлы не отправляются.
+6. Проверить клавиатуру/320×760/1280×800 и прежние Users/Classrooms/Equipment/Maintenance/Tickets.
+   Передать review, принять либо вернуть замечания. Commit/push/основная миграция — отдельно.
+
+Предлагаемый commit: `feat: add secure ticket attachments`. Следующий план ROADMAP — Stage5.1,
+не начат и требует нового поручения. Stage4 целиком не объявляется принятым автоматически.

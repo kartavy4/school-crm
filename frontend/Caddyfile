@@ -8,6 +8,13 @@
 
 	@api path /api /api/*
 	handle @api {
+		@attachmentUpload {
+			method POST
+			path_regexp attachmentUpload ^/api/tickets/[^/]+/attachments/?$
+		}
+		request_body @attachmentUpload {
+			max_size 10551296
+		}
 		reverse_proxy schoolcrm-api:8080
 	}
 

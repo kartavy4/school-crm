@@ -10,6 +10,7 @@ import type { TicketAssigneeQuery, TicketListQuery, TicketOperation } from '../t
 export const ticketKeys = {
   all: ['tickets'] as const,
   comments: (id: string) => ['tickets', 'comments', id] as const,
+  attachments: (id: string) => ['tickets', 'attachments', id] as const,
   history: (id: string) => ['tickets', 'history', id] as const,
   list: (params: TicketListQuery, scope: string) => ['tickets', 'list', params, scope] as const,
   detail: (id: string, scope: string) => ['tickets', 'detail', id, scope] as const,
