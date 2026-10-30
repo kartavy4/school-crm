@@ -22,10 +22,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Domain.Tickets.TicketAttachment> TicketAttachments => Set<Domain.Tickets.TicketAttachment>();
     public DbSet<Domain.Tickets.TicketHistoryEntry> TicketHistoryEntries => Set<Domain.Tickets.TicketHistoryEntry>();
 
+    public DbSet<Domain.Tasks.WorkTask> WorkTasks => Set<Domain.Tasks.WorkTask>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.HasSequence<long>(TicketConfiguration.NumberSequence).StartsAt(1);
+        builder.ApplyConfiguration(new WorkTaskConfiguration());
         builder.ApplyConfiguration(new TicketConfiguration());
         builder.ApplyConfiguration(new TicketCommentConfiguration());
         builder.ApplyConfiguration(new TicketAttachmentConfiguration());

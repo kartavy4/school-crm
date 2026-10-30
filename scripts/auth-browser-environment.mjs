@@ -75,6 +75,22 @@ try {
     '-v', 'ON_ERROR_STOP=1', '-c', `INSERT INTO "AspNetUserRoles" ("UserId", "RoleId")
       SELECT u."Id", r."Id" FROM "AspNetUsers" u CROSS JOIN "AspNetRoles" r
       WHERE u."UserName" = '${userName}' AND r."Name" = 'Teacher';`], { quiet: true });
+  // Extra fictional Admin identities exist only in this disposable tmpfs database.
+  // The production Users API deliberately cannot grant Admin; do not weaken it for tests.
+  await run([...composeArgs, 'exec', '-T', 'schoolcrm-db', 'psql', '-U', 'schoolcrm_browser', '-d', 'schoolcrm_browser',
+    '-v', 'ON_ERROR_STOP=1', '-c', `INSERT INTO "AspNetUsers"
+      ("Id","UserName","NormalizedUserName","DisplayName","IsActive","MustChangePassword","CreatedAt",
+       "PasswordHash","SecurityStamp","ConcurrencyStamp","EmailConfirmed","PhoneNumberConfirmed","TwoFactorEnabled","LockoutEnabled","AccessFailedCount")
+      SELECT gen_random_uuid(), v.name, upper(v.name), v.label, true, false, now(), u."PasswordHash",
+        gen_random_uuid()::text, gen_random_uuid()::text, false, false, false, true, 0
+      FROM "AspNetUsers" u CROSS JOIN (VALUES ('fictional-task-admin2','Вымышленный второй Admin'),
+        ('fictional-task-both','Вымышленный Manager Admin')) v(name,label) WHERE u."UserName" = '${userName}';
+      INSERT INTO "AspNetUserRoles" ("UserId","RoleId") SELECT u."Id",r."Id" FROM "AspNetUsers" u CROSS JOIN "AspNetRoles" r
+        WHERE u."UserName" IN ('fictional-task-admin2','fictional-task-both') AND r."Name"='Admin'
+          OR u."UserName"='fictional-task-both' AND r."Name"='Manager';`], { quiet: true });
+  await writeFile(join(directory, 'work-task-admins.json'), JSON.stringify({
+    admin2: { userName: 'fictional-task-admin2', password }, both: { userName: 'fictional-task-both', password },
+  }), { mode: 0o600, flag: 'wx' });
   await run([...composeArgs, 'up', '-d', '--no-build', '--wait']);
   // localhost has a separate cookie host from the working app on 127.0.0.1.
   console.log(`Browser fixture ready: http://localhost:${port}/equipment`);

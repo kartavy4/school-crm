@@ -56,6 +56,7 @@ export function mockAuthServer() {
         if (server.passwordChangeError) throw server.passwordChangeError;
         server.user = null;
         break;
+      case '/work-tasks': data = { items: [], page: 1, pageSize: 20, totalCount: 0 }; break;
       case '/health/live': data = { serviceStatus: 'healthy' }; break;
       case '/health/ready': data = { serviceStatus: 'healthy', checks: { postgresql: 'healthy' } }; break;
       default: throw new Error(`Unexpected request: ${config.url}`);

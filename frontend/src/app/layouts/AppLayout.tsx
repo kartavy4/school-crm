@@ -14,7 +14,8 @@ const navigation = [
 
 export function AppLayout() {
   const { data: user } = useCurrentUser();
-  const items = user?.roles.includes('Admin') ? [...navigation, { key: '/users', title: 'Сотрудники' }] : navigation;
+  const visibleNavigation = navigation.filter(item => item.key !== '/tasks' || user?.roles.some(role => role === 'Manager' || role === 'Admin'));
+  const items = user?.roles.includes('Admin') ? [...visibleNavigation, { key: '/users', title: 'Сотрудники' }] : visibleNavigation;
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   return (

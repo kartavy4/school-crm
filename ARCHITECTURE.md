@@ -472,6 +472,23 @@ Blob download использует существующий Axios и освоб�
 
 Исполнитель может изменять рабочий статус и оставлять комментарии, но не менять приоритет или срок без разрешения.
 
+Реализация5.1: WorkTask/private setters/Create; отдельные TaskPriority/TaskStatus; Title Trim1–200,
+optional Description Trim≤4000/blank→null, server identity/UTC/New, required DateOnly DueDate без
+запрета прошлых дней. Request принимает только title/description/assignedToId/priority/dueDate/equipmentId.
+Один AppDbContext, migration20261028160510_WorkTasks: одна таблица,3 RESTRICT FK,2 составных
+ownership indexes и EquipmentId index. Candidate user FOR UPDATE + Admin membership/role FOR SHARE
+в транзакции с insert; общий узкий helper прежнего Ticket assignment. Чтение AsNoTracking/DTO JOIN/
+Count+Skip+Take, CreatedAt DESC/Id DESC. DueDate=date; UTC timestamps=timestamptz. Runtime option
+Npgsql.DisableDateTimeInfinityConversions=true сохраняет буквальные границы календарных дат.
+
+Фактический API префикс5.1 — `/api/work-tasks`.
+POST только Manager+CSRF; GET list created/свои Manager либо assigned/личные Admin; safe default,
+оба scope для Manager+Admin. Detail объединяет эти основания, чужая404. Teacher-only403/anonymous401.
+Manager lookups assignees/equipment возвращают только необходимые подписи с server search/pages.
+React /tasks и /tasks/:id: список/форма/карточка, Admin read-only, identity-scoped cache/abort/fresh
+CSRF/no POST retry/unknown-outcome warning. Изменения/выполнение/история/комментарии Tasks остаются
+планом5.2/5.3; не реализованы. Полные контракты и проверка — README и docs/STAGE_5_1_REPORT.md.
+
 ### 6.5. Dashboard
 
 Dashboard — представление данных из существующих модулей.
@@ -547,7 +564,7 @@ EF Core migrations хранятся в Infrastructure.
 /api/equipment/...
 /api/classrooms/...
 /api/tickets/...
-/api/tasks/...
+/api/work-tasks/...
 /api/dashboard/...
 ```
 
@@ -837,7 +854,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage 4.4 — Secure Ticket Attachments (Implemented / Pending Independent Code Review,27.10.2026). Stage 4.3 принят владельцем в задании 4.4. Основной архитектурный подход сохранён.
+Текущий этап: Stage5.1 — Basic Manager Tasks (Implemented / Pending Independent Code Review,28.10.2026). Владелец подтвердил статический review4.4 и разрешил5.1. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 

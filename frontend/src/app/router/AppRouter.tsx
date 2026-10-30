@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { HomePage } from '../../pages/HomePage';
-import { PlaceholderPage } from '../../pages/PlaceholderPage';
+import { WorkTasksPage } from '../../features/tasks/components/WorkTasksPage';
 import { NotFoundPage } from '../../pages/NotFoundPage';
 import { AdminRoute, LoginRoute, ProtectedRoute } from '../../features/auth/components/AuthRoutes';
 import { LoginPage } from '../../features/auth/components/LoginPage';
@@ -31,7 +31,8 @@ export function AppRoutes() {
           <Route path="tickets/:id" element={<TicketsPage />} />
           <Route path="equipment" element={<EquipmentPage />} />
           <Route path="classrooms" element={<ClassroomsPage />} />
-          <Route path="tasks" element={<PlaceholderPage title="Поручения" description="Задания руководителя, приоритеты и сроки выполнения." />} />
+          <Route path="tasks" element={<WorkTasksPage />} />
+          <Route path="tasks/:id" element={<WorkTasksPage />} />
           <Route element={<AdminRoute />}>
             <Route path="users" element={<UsersPage />} />
           </Route>

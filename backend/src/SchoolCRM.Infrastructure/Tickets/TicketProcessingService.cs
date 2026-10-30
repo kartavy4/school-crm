@@ -67,20 +67,8 @@ public sealed partial class TicketService
     {
         if (errors.Count != 0) return new(Error: TicketOperationError.Validation, Errors: errors);
         await using var transaction = await db.Database.BeginTransactionAsync(token);
-        // Lock a candidate before validating activity, and hold the actual Admin membership too.
-        // Disable/role deletion either commits before validation or waits until assignment commits.
-        if (candidate is { } userId)
-        {
-            var users = await db.Users.FromSqlInterpolated($"SELECT * FROM \"AspNetUsers\" WHERE \"Id\" = {userId} FOR UPDATE")
-                .AsNoTracking().ToListAsync(token);
-            if (users.Count != 1 || !users[0].IsActive) return new(Error: TicketOperationError.InvalidAssignee);
-            var memberships = await db.Database.SqlQuery<Guid>($"""
-                SELECT ur."UserId" AS "Value" FROM "AspNetUserRoles" ur
-                JOIN "AspNetRoles" r ON r."Id" = ur."RoleId"
-                WHERE ur."UserId" = {userId} AND r."Name" = {AppRoles.Admin} FOR SHARE OF ur, r
-                """).ToListAsync(token);
-            if (memberships.Count == 0) return new(Error: TicketOperationError.InvalidAssignee);
-        }
+        if (candidate is { } userId && !await Users.AdminAssignmentLock.AcquireAsync(db, userId, token))
+            return new(Error: TicketOperationError.InvalidAssignee);
         var ticket = await db.Tickets.SingleOrDefaultAsync(t => t.Id == id, token);
         if (ticket is null) return new(Error: TicketOperationError.NotFound);
         if (db.Entry(ticket).Property<uint>("Version").CurrentValue != version) return new(Error: TicketOperationError.Conflict);

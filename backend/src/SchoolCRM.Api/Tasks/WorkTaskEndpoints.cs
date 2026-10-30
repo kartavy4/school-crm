@@ -1,0 +1,60 @@
+using System.Security.Claims;
+using SchoolCRM.Api.Authentication;
+using SchoolCRM.Application.Tasks;
+
+namespace SchoolCRM.Api.Tasks;
+
+public static class WorkTaskEndpoints
+{
+    public static void MapWorkTaskEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var reads = endpoints.MapGroup("/api/work-tasks").WithTags("WorkTasks").RequireAuthorization(AuthorizationPolicies.WorkTaskReader);
+        reads.MapGet("/", async ([AsParameters] WorkTaskListQuery query, ClaimsPrincipal user, IWorkTaskService tasks, CancellationToken token) =>
+        {
+            if (!UserId(user, out var id)) return Results.Unauthorized();
+            var errors = query.Validate();
+            if (errors.Count != 0) return Results.ValidationProblem(errors);
+            var scope = query.Scope ?? (user.IsInRole(AuthorizationPolicies.Manager) ? "created" : "assigned");
+            if (!user.IsInRole(scope == "created" ? AuthorizationPolicies.Manager : AuthorizationPolicies.Admin)) return Results.Forbid();
+            return Results.Ok(await tasks.ListAsync(id, query with { Scope = scope }, token));
+        }).WithSummary("Собственные созданные (Manager) либо назначенные (Admin) поручения; CreatedAt DESC, Id DESC")
+            .Produces<WorkTaskPage>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403);
+        reads.MapGet("/{id}", async (string id, ClaimsPrincipal user, IWorkTaskService tasks, CancellationToken token) =>
+        {
+            if (!Guid.TryParse(id, out var key) || key == Guid.Empty) return Results.ValidationProblem(new Dictionary<string, string[]> { ["Id"] = ["Укажите непустой UUID."] });
+            if (!UserId(user, out var userId)) return Results.Unauthorized();
+            var value = await tasks.GetAsync(key, userId, user.IsInRole(AuthorizationPolicies.Manager), user.IsInRole(AuthorizationPolicies.Admin), token);
+            return value is null ? Results.Problem(statusCode: 404, title: "Поручение не найдено.") : Results.Ok(value);
+        }).WithSummary("Карточка своего созданного либо назначенного поручения")
+            .Produces<WorkTaskDetail>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404);
+        var manager = endpoints.MapGroup("/api/work-tasks").WithTags("WorkTasks").RequireAuthorization(AuthorizationPolicies.Manager);
+        manager.MapGet("/assignees", async ([AsParameters] WorkTaskLookupQuery query, IWorkTaskService tasks, CancellationToken token) =>
+        {
+            var errors = query.Validate();
+            return errors.Count != 0 ? Results.ValidationProblem(errors) : Results.Ok(await tasks.AssigneesAsync(query, token));
+        }).WithSummary("Активные Admin: UUID/имя; серверные поиск и страницы")
+            .Produces<WorkTaskAssigneePage>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403);
+        manager.MapGet("/equipment", async ([AsParameters] WorkTaskLookupQuery query, IWorkTaskService tasks, CancellationToken token) =>
+        {
+            var errors = query.Validate();
+            return errors.Count != 0 ? Results.ValidationProblem(errors) : Results.Ok(await tasks.EquipmentAsync(query, token));
+        }).WithSummary("Выбор оборудования для поручения: UUID/название/номер кабинета")
+            .Produces<WorkTaskEquipmentPage>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403);
+        manager.MapPost("/", async (CreateWorkTaskRequest request, ClaimsPrincipal user, IWorkTaskService tasks, CancellationToken token) =>
+        {
+            if (!UserId(user, out var authorId)) return Results.Unauthorized();
+            var result = await tasks.CreateAsync(authorId, request, token);
+            return result.Error switch
+            {
+                WorkTaskError.Validation => Results.ValidationProblem(result.Errors!),
+                WorkTaskError.InvalidAssignee => Results.Problem(statusCode: 409, title: "Исполнитель больше недоступен. Выберите активного IT-администратора."),
+                WorkTaskError.Conflict => Results.Problem(statusCode: 409, title: "Связанные данные изменились. Проверьте исполнителя и оборудование."),
+                _ => Results.Created($"/api/work-tasks/{result.Value!.Id}", result.Value)
+            };
+        }).AddEndpointFilter<CsrfValidationFilter>().WithSummary("Создать поручение: активный Admin, приоритет, календарный срок; статус New")
+            .Produces<WorkTaskDetail>(201).ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(409);
+    }
+
+    private static bool UserId(ClaimsPrincipal user, out Guid id)
+        => Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out id) && id != Guid.Empty;
+}

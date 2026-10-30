@@ -1,0 +1,39 @@
+import { expect, it } from 'vitest';
+import { AxiosError } from 'axios';
+import { mockWorkTasksServer } from '../../../test/workTasksServer';
+import { httpError, testUser } from '../../../test/authServer';
+import { createWorkTask, getWorkTask, listWorkTasks, taskAssignees, taskEquipment } from './workTasks';
+import { WorkTasksApiError } from './errors';
+
+const input = { title: 'a', description: null, assignedToId: 'admin-1', priority: 'High' as const, dueDate: '2026-11-04', equipmentId: null };
+it('POST uses six-field allowlist, fresh CSRF, signal and persisted response', async () => {
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, roles: ['Manager'] }; const signal = new AbortController().signal;
+  const result = await createWorkTask({ ...input, status: 'Completed', createdById: 'foreign' } as typeof input, signal);
+  expect(result.status).toBe('New'); expect(result.createdBy.id).toBe(testUser.id);
+  await createWorkTask(input, signal); expect(mock.server.csrfCalls).toBe(2);
+  const post = mock.transport.mock.calls.map(([c]) => c).find(c => c.method === 'post')!;
+  expect(JSON.parse(post.data)).toEqual(input); expect(post.signal).toBe(signal); expect(post.headers?.['X-CSRF-TOKEN']).toBe('user-csrf');
+});
+it('all GETs forward params and AbortSignal without POST or CSRF', async () => {
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, roles: ['Manager'] }; const signal = new AbortController().signal;
+  await listWorkTasks({ scope: 'created', page: 1, pageSize: 20 }, signal); await getWorkTask('task-42', signal);
+  await taskAssignees({ search: '', page: 1, pageSize: 20 }, signal); await taskEquipment({ search: '', page: 1, pageSize: 20 }, signal);
+  expect(mock.transport.mock.calls.every(([c]) => c.signal === signal)).toBe(true); expect(mock.server.csrfCalls).toBe(0);
+});
+it.each([400, 401, 403, 404, 409, 500])('HTTP %s becomes a safe typed error without server internals', async status => {
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, roles: ['Manager'] }; mock.tasks.createError = httpError(status, 'Internal SQL secret');
+  await expect(createWorkTask(input, new AbortController().signal)).rejects.toMatchObject({ status });
+  await expect(createWorkTask(input, new AbortController().signal)).rejects.not.toThrow('Internal SQL secret');
+});
+it('numeric/unexpected success is an unconfirmed outcome and transport errors stay safe', async () => {
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, roles: ['Manager'] }; mock.tasks.status = 200;
+  await expect(createWorkTask(input, new AbortController().signal)).rejects.toEqual(new WorkTasksApiError());
+  mock.tasks.createError = new AxiosError('SQL secret');
+  await expect(createWorkTask(input, new AbortController().signal)).rejects.toEqual(new WorkTasksApiError());
+});
+it('only known validation fields and auth/CSRF markers are exposed', async () => {
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, roles: ['Manager'] };
+  const error = httpError(400, 'Недействительный CSRF-токен. Обновите токен и повторите запрос.');
+  error.response!.data.errors = { Title: ['Ошибка'], Description: [42], DueDate: ['Дата'], PasswordHash: ['secret'] }; mock.tasks.createError = error;
+  await expect(createWorkTask(input, new AbortController().signal)).rejects.toMatchObject({ csrf: true, fields: { title: ['Ошибка'], dueDate: ['Дата'] } });
+});

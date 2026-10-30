@@ -47,6 +47,7 @@ public static class AuthenticationConfiguration
         });
         services.AddAuthorization(options =>
         {
+            options.AddPolicy(AuthorizationPolicies.WorkTaskReader, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin, AppRoles.Manager));
             options.AddPolicy(AuthorizationPolicies.TicketReader, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin, AppRoles.Teacher));
             options.AddPolicy(AuthorizationPolicies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
             options.AddPolicy(AuthorizationPolicies.Manager, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Manager));

@@ -137,10 +137,10 @@ it('does not redirect outside the application after login', async () => {
 it('restores the session from the server after remount with a fresh Query cache', async () => {
   mock.server.user = testUser;
   const view = openApp('/tasks');
-  await screen.findByRole('heading', { name: 'Поручения' });
+  await screen.findByRole('heading', { name: 'Назначенные мне' });
   view.unmount();
   const next = openApp('/tasks');
-  await screen.findByRole('heading', { name: 'Поручения' });
+  await screen.findByRole('heading', { name: 'Назначенные мне' });
   expect(next.client.getQueryData(currentUserKey)).toEqual(testUser);
   expect(mock.server.meCalls).toBe(2);
 });
@@ -160,7 +160,7 @@ it('shows a retry state on connection failure instead of redirecting to login', 
 it('preserves the cached identity on a temporary session-check failure', async () => {
   mock.server.user = testUser;
   const { client } = openApp('/tasks');
-  await screen.findByRole('heading', { name: 'Поручения' });
+  await screen.findByRole('heading', { name: 'Назначенные мне' });
   mock.server.meError = new AxiosError('Network Error');
   await act(async () => { await client.refetchQueries({ queryKey: currentUserKey }); });
   await screen.findByText(/Не удалось связаться с сервером/);
@@ -168,7 +168,7 @@ it('preserves the cached identity on a temporary session-check failure', async (
   expect(screen.getByLabelText('Текущий путь').textContent).toBe('/tasks');
   mock.server.meError = null;
   await userEvent.click(screen.getByRole('button', { name: 'Повторить' }));
-  await screen.findByRole('heading', { name: 'Поручения' });
+  await screen.findByRole('heading', { name: 'Назначенные мне' });
 });
 
 it('keeps 403 separate from an anonymous session', async () => {
@@ -181,7 +181,7 @@ it('keeps 403 separate from an anonymous session', async () => {
 it('clears all private queries and cancels in-flight work on logout', async () => {
   mock.server.user = testUser;
   const { client } = openApp('/tasks');
-  await screen.findByRole('heading', { name: 'Поручения' });
+  await screen.findByRole('heading', { name: 'Назначенные мне' });
   client.setQueryData(['private', 'previous-user'], { private: true });
   let finishPrivate!: (value: string) => void;
   const pending = client.fetchQuery({ queryKey: ['private', 'in-flight'], queryFn: () => new Promise<string>(resolve => { finishPrivate = resolve; }) }).catch(() => {});
@@ -199,7 +199,7 @@ it('does not clear the session when logout fails, and can safely retry CSRF', as
   mock.server.user = testUser;
   mock.server.logoutError = httpError(400, 'Недействительный CSRF-токен. Обновите токен и повторите запрос.');
   const { client } = openApp('/tasks');
-  await screen.findByRole('heading', { name: 'Поручения' });
+  await screen.findByRole('heading', { name: 'Назначенные мне' });
   await userEvent.click(screen.getByRole('button', { name: 'Меню пользователя' }));
   await userEvent.click(await screen.findByText('Выйти'));
   await screen.findByText(/новый токен будет получен автоматически/);

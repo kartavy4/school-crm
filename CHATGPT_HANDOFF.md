@@ -1,11 +1,11 @@
 # SchoolCRM — ChatGPT Handoff
 
-**Последнее обновление:** 28.10.2026
+**Последнее обновление:** 30.10.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
 **Последний принятый этап:** Stage 4.3 — Комментарии и история (Completed / Accepted по заданию 4.4)
-**Текущий этап:** Stage 4.4 — Secure Ticket Attachments: Implemented / Pending Independent Code Review
-**Следующее действие:** независимый Code Review Stage 4.4 и ручная приёмка владельцем; Stage 5 не разрешён
+**Текущий этап:** Stage 5.1 — Basic Manager Tasks: Implemented / Pending Independent Code Review
+**Следующее действие:** независимый Code Review5.1 и ручная приёмка по docs/STAGE_5_1_REPORT.md;5.2 не разрешён
 
 ---
 
@@ -1313,3 +1313,63 @@ attachments OpenAPI/file schema/anonymous401/no-store и точное совпа
 изменений кода не запускался. Разрешена публикация source/docs, без operational data/secrets/backup/
 keys/logs/ZIP. Старое «основной8080 остаётся4.3» выше теперь историческое. Открыть8080/tickets,⌘⇧R.
 Независимый review/ручная приёмка4.4,Production security/full restore остаются ожидаемыми.
+
+
+## 32. Stage 5.1 — базовые поручения, 28.10.2026
+
+**Implemented / Pending Independent Code Review.** Последнее поручение владельца подтверждает
+статический review4.4 без блокирующих замечаний и явно разрешает5.1. GitHub main/local main/origin/main
+на старте =1ae643c; основная схема4.4 (9 migrations) проверена read-only. В5.1 она не обновлялась.
+Результаты прежних разделов — история; актуальный полный отчёт:
+[docs/STAGE_5_1_REPORT.md](docs/STAGE_5_1_REPORT.md), PROJECT_STATE §26 и README.
+
+WorkTask/private setters/Create, отдельные TaskPriority/TaskStatus; New/серверные автор/Guid/UTC,
+Title Trim1–200 без controls, optional Description Trim≤4000/CRLF TAB/blank→null, required DateOnly
+без запрета прошлых дней. Активный Admin блокируется user FOR UPDATE + membership/role FOR SHARE
+в одной транзакции с insert. Узкий общий helper из существующего Ticket assignment. Equipment optional,
+только FK/lookup, состояние оборудования не меняется.20261028160510_WorkTasks добавляет одну таблицу
+и3 индекса,3 RESTRICT FK; прежние14 таблиц/sequence/xmin/bytea сохранены на disposable upgrade/repeat.
+
+/api/work-tasks: Manager POST; Manager created scope/свои, Admin assigned scope/личные; safe default,
+Manager+Admin оба; detail объединяет основания до SQL, чужая404, Teacher-only403, anonymous401.
+Manager GET assignees/equipment: только узкие DTO/search/pages. Нет новых прав на Tickets/Users/
+Equipment mutations, не ослаблены auth/cookie/CSRF/no-store/HTTPS/required-change/stamp/IsActive.
+GET abort/identity-scoped keys/logout cleanup, fresh CSRF/no POST retry/sync guard/unknown warning,
+только соответствующие task lists invalidation. /tasks и /tasks/:id, русский Ant Design, календарная
+строка format(YYYY-MM-DD), Admin read-only. Никаких APIs смены статуса/редактирования/удаления.
+
+Backend финально239 unit/219 PostgreSQL integration, frontend353 passed,0 failed/skipped.
+Builds/audit0/EF model/Compose/HTTP/browser прошли; подробности и ограничения — в отчёте. Основной localhost:8080 продолжает Stage4.4; новое можно развернуть туда
+только отдельным поручением с backup и migration. Commit/push не выполнялись.5.2/5.3 не начинались.
+
+
+## 33. Основной8080 обновлён до Stage5.1 —30.10.2026
+
+Владелец отдельно поручил применить миграцию БД для работы на8080. Основной Development теперь5.1:
+ровно10 migrations, новая20261028160510_WorkTasks. Исходники273/273 побайтно совпали с review ZIP
+28.10.2026; код/зависимости/миграции этой операцией не менялись. Commit/push не разрешались и не
+выполнялись, HEAD/main1ae643c. Review/приёмка5.1 ожидаются,5.2 не начат.
+
+Compose config/build Passed. После краткой остановки API сделан защищённый pg_dump -Fc вне Git
+(338806 байт,0700/0600; archive index14 прежних TABLE DATA entries проверен), затем migrate и repeat.
+Данные14 прежних таблиц,включая Identity/Attachments bytea,TicketNumbers и Ticket xmin совпали до/после.
+Обновлены только API/web;3 healthy. DB container/mounts,API key mount и fingerprint key ring сохранены.
+Users/passwords/roles/рабочие Tickets/attachments не менялись; WorkTasks пуста. Общий HTTP smoke,
+WorkTasks401/no-store/OpenAPI/six-field create schema и точное совпадение index/JS/CSS прошли.
+Рабочий login владельца не выполнялся;239 unit/219 PostgreSQL integration/353 frontend — исторические
+успешные tests этой же реализации28.10.2026, повторный full suite без изменения кода не запускался.
+Путь backup/диагностика/полные факты — PROJECT_STATE §27. Полное восстановление backup не проверялось.
+
+Открыть http://localhost:8080/tasks, обновить ⌘⇧R. Предыдущие записи «основная схема4.4/не обновлялась»
+относятся к первоначальному заданию5.1. Следующие migrations/deployment требуют нового разрешения;
+review/приёмка/Production security/full restore остаются отдельными действиями.
+
+
+## 34. Публикация5.1 разрешена —30.10.2026
+
+Владелец прямо поручил отправить текущий результат в kartavy4/school-crm. Разрешены commit
+`feat: implement basic manager tasks` и fast-forward main; review/ручная приёмка5.1 ещё ожидаются,
+5.2 не разрешён. Старт1ae643c и GitHub main совпали. Источник прежнего проверенного ZIP сохранён;
+добавлена только документация основного deployment30.10.2026. Публикация через GitHub connector
+без экспорта credentials; git tree сверяется с локальным index, remote ref обновляется с expected head.
+Backup/.env/keys/credentials/runtime data не публикуются. Подробности — PROJECT_STATE §28.

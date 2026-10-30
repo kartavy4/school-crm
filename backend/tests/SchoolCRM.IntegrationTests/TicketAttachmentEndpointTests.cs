@@ -204,7 +204,7 @@ public sealed class TicketAttachmentEndpointTests
         db.TicketComments.Add(TicketComment.Create(ticket.Id,account.Id,"Прежний комментарий")); await db.SaveChangesAsync();
         var migrator=db.GetService<IMigrator>(); await migrator.MigrateAsync("20261026120215_TicketCommentsAndHistory"); var before=await Snapshot(database.ConnectionString);
         var sql=migrator.GenerateScript("20261026120215_TicketCommentsAndHistory"); Assert.Contains("CREATE TABLE \"TicketAttachments\"",sql); Assert.DoesNotContain("DROP TABLE",sql); Assert.DoesNotContain("ALTER TABLE \"Tickets\"",sql); Assert.DoesNotContain("TicketNumbers",sql);
-        await db.Database.MigrateAsync(); await db.Database.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges()); Assert.Equal(9,(await db.Database.GetAppliedMigrationsAsync()).Count());
+        await db.Database.MigrateAsync(); await db.Database.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges()); Assert.Equal(10,(await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(before,await Snapshot(database.ConnectionString)); Assert.Equal("IT-000002",(await Create(client)).Number);
         Assert.All(db.Model.FindEntityType(typeof(TicketAttachment))!.GetForeignKeys(),fk=>Assert.Equal(DeleteBehavior.Restrict,fk.DeleteBehavior));
         await Uploaded(client,ticket.Id);

@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Статус проекта:** In Progress  
-**Текущий этап:** 4.4 — Secure Ticket Attachments (Implemented / Pending Independent Code Review)
+**Текущий этап:** 5.1 — Basic Manager Tasks (Implemented / Pending Independent Code Review)
 **Стратегия разработки:** Iterative Development  
 **Основной инструмент:** OpenAI Codex
 
@@ -324,7 +324,7 @@ Compose/HTTP/browser smoke, сохранность данных и явная De
 
 ## 7. Этап 4 — IT Tickets
 
-**Статус:** In Progress — 4.1–4.3 Completed / Accepted; 4.4 Implemented / Pending Independent Code Review; Stage 4 целиком не принят
+**Статус:** 4.1–4.3 Completed / Accepted; независимый статический review4.4 пройден по подтверждению владельца в задании5.1; переход к5.1 разрешён. Приёмка всего Stage4 отдельно не объявляется.
 
 ### Цель
 
@@ -383,6 +383,8 @@ HTTP/browser passed. Основной Development обновлён26.10.2026 п�
 
 ### Итерация 4.4 — Вложения
 
+**Актуально28.10.2026:** владелец подтвердил статический Code Review без блокирующих замечаний и разрешил5.1. Commit1ae643c опубликован (GitHub compare verified); основная схема4.4 проверена read-only. Следующий абзац — исторический отчёт реализации.
+
 **Implemented / Pending Independent Code Review — 27.10.2026.** PostgreSQL bytea, JPEG/PNG до10 МиБ, до5 вложений, атомарный лимит, TicketReader/ownership/CSRF, защищённое скачивание и React. Миграция `20261027052222_TicketAttachments`. Проверки и ограничения — PROJECT_STATE §24 и README. Stage 4 требует независимого review и ручной приёмки. Stage 5 не начат и не разрешён.
 
 - [x] TicketAttachment.
@@ -412,7 +414,7 @@ HTTP/browser passed. Основной Development обновлён26.10.2026 п�
 
 ## 8. Этап 5 — Manager Tasks
 
-**Статус:** Not Started
+**Статус:** In Progress —5.1 Implemented / Pending Independent Code Review;5.2/5.3 Not Started
 
 ### Цель
 
@@ -420,16 +422,18 @@ HTTP/browser passed. Основной Development обновлён26.10.2026 п�
 
 ### Итерация 5.1 — Базовые поручения
 
-- [ ] Создать WorkTask.
-- [ ] Создать TaskPriority.
-- [ ] Создать TaskStatus.
-- [ ] Создать миграцию.
-- [ ] Реализовать создание поручения.
-- [ ] Реализовать назначение исполнителя.
-- [ ] Реализовать установку срока.
-- [ ] Реализовать установку приоритета.
-- [ ] Создать интерфейс списка.
-- [ ] Создать интерфейс карточки.
+**Implemented / Pending Independent Code Review —28.10.2026.** Технический отчёт и checklist: docs/STAGE_5_1_REPORT.md. Создание и первоначальное назначение, приоритет/срок, optional Equipment, собственные списки Manager/Admin и карточка. Stage5 целиком не завершён.
+
+- [x] Создать WorkTask.
+- [x] Создать TaskPriority.
+- [x] Создать TaskStatus.
+- [x] Создать миграцию.
+- [x] Реализовать создание поручения.
+- [x] Реализовать назначение исполнителя.
+- [x] Реализовать установку срока.
+- [x] Реализовать установку приоритета.
+- [x] Создать интерфейс списка.
+- [x] Создать интерфейс карточки.
 
 ### Итерация 5.2 — Выполнение
 

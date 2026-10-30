@@ -2,7 +2,7 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 4.4 — Secure Ticket Attachments: Implemented / Pending Independent Code Review
+**Текущий этап:** Stage 5.1 — Basic Manager Tasks: Implemented / Pending Independent Code Review
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
 **Дата:** 28.10.2026
@@ -24,7 +24,7 @@
 
 **Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании 4.4. Commit `abfa666` проверен на локальном и удалённом main.
 
-**Основной Development:** localhost:8080 обновлён до Stage4.4 28.10.2026 по прямому поручению владельца; backup/миграция/repeat/сохранность/health/HTTP/assets проверены — §25. Публикация исходников в GitHub разрешена тем же поручением. Review/приёмка4.4 ожидаются.
+**Основной Development:** localhost:8080 обновлён до Stage5.1 30.10.2026 по прямому поручению владельца. Backup/migrate/repeat/сохранность14 прежних таблиц,sequence/xmin/keys/mounts,health/HTTP/OpenAPI/assets проверены — §27. Независимый review и окончательная приёмка5.1 ожидаются; commit/push не выполнялись.
 
 ## 1. Область и история
 
@@ -2279,3 +2279,107 @@ Stage4.4 остаётся Implemented / Pending Independent Code Review, Stage5 
 заданием не запускается. Исторические сведения §24 о основной схеме4.3 теперь заменены этим отчётом.
 Deployment не заменяет review/приёмку. Production HTTPS/firewall/certificates/network/load/full restore
 рабочего backup остаются отдельными условиями; Stage5 не начинать без нового поручения.
+
+
+## 26. Stage 5.1 — Basic Manager Tasks, 28.10.2026
+
+**Implemented / Pending Independent Code Review.** Scope выполненной итерации: создание, первоначальное
+назначение активного Admin, приоритет, календарный срок, optional Equipment, собственные списки и карточка.
+Статус всегда New. Выполнение5.2/редактирование5.3/комментарии/история/Dashboard не начаты.
+Полные контракты, инварианты, RBAC, миграция, перечень файлов, результаты и ручной checklist:
+[docs/STAGE_5_1_REPORT.md](docs/STAGE_5_1_REPORT.md). Инструкция запуска — README «Базовые поручения — Stage 5.1».
+
+При старте чистое дерево, main/HEAD/local origin/main `1ae643c7f7ef1697476862bd26de806fa944ffca`.
+GitHub compare этого commit→main: identical, ahead0/behind0; git ls-remote не получил credentials,
+подключённый GitHub connector подтвердил совпадение. Миграция4.4 присутствует в исходниках и **применена
+в основной БД**: read-only SELECT показал9 migrations до20261027052222_TicketAttachments.
+Подтверждение статического review4.4 и разрешение5.1 получены в текущем задании владельца;
+исторические Pending и «Stage5 не разрешён» выше относятся к прежним заданиям.
+
+Создан один WorkTask в прежнем AppDbContext, аддитивная20261028160510_WorkTasks. Сохранение в короткой
+транзакции: user FOR UPDATE + фактическая Admin membership/role FOR SHARE. Прежний код блокировок
+Ticket assignment вынесен в узкий AdminAssignmentLock; его поведение сохранено и regression tests проходят.
+Users API по-прежнему не может выдавать Admin. Дополнительные вымышленные Admin для browser tests
+создаются только в tmpfs disposable fixture, без изменений основного окружения.
+
+Backend locked restore/build/model validation прошли;239 unit/219 PostgreSQL integration passed,
+0 failed/skipped в повторном полном прогоне. Первый прогон выявил непереводимую EF сортировку
+lookup equipment, предположение trailing slash в OpenAPI и infinity mapping крайних DateOnly.
+Исправлены projection перед sorting/paging, проверка фактического пути, runtime option Npgsql
+DisableDateTimeInfinityConversions=true до инициализации провайдера; поддерживаются буквальные
+0001-01-01/9999-12-31, без запрета прошлых дат. Старые migrations не редактировались.
+Первая frontend-проверка нашла implicit submit по Enter в DatePicker; предотвращён submit родительской
+формы при подтверждении календарного дня.24 новых UI tests passed. Старые auth regression ожидали
+заголовок-заглушку; обновлены под «Назначенные мне», mock содержит пустую страницу задач.
+Финально353/353 frontend tests passed; npm ci/typecheck/build/audit0, Compose config/build/Caddy health/validate, все прежние HTTP smokes и новый WorkTasks smoke прошли. Браузер подтвердил создание/назначенного Admin/чужие404/Teacher restriction/multi-role/identity cleanup и320×760/1280×800; прежний JPEG скачан с совпадением байтов. Подробнее — связанный отчёт.
+
+Основная Development БД/контейнеры/пользователи/вложения/volumes/Data Protection keys **не изменялись**
+этим заданием. Собранные новые image tags не заменяют работающие containers. Stage5.1 migration и
+функциональные mutations проверяются только на disposable PostgreSQL/localhost:18080. Не выполнялись
+commit/push/reset/clean/checkout. После review/ручной приёмки предлагается commit
+`feat: implement basic manager tasks`. Следующий план5.2 требует отдельного разрешения.
+
+Дополнительная проверка новой browser fixture с нуля на18081 и WorkTasks smoke Passed. Оба
+временных окружения удалены их штатным cleanup; основные3 контейнера healthy. Итоговый status:
+51 файл (26 modified/25 new), staged0, main/HEAD1ae643c. Review ZIP вне Git, только source/docs/tests.
+
+
+## 27. Основной localhost:8080 обновлён до Stage5.1 — 30.10.2026
+
+Владелец прямо поручил применить миграцию к БД, чтобы текущая реализация работала на8080.
+Это отдельное разрешение на основной Development deployment; не разрешение на commit/push,
+не подтверждение независимого review/окончательной приёмки5.1 и не разрешение5.2.
+
+- Начальный main/HEAD1ae643c7f7ef1697476862bd26de806fa944ffca;51 прежнее изменение Stage5.1.
+  Все273 файла побайтно совпали с сохранённым schoolcrm-stage-5.1-review.zip. Пользовательские
+  изменения не перезаписывались. Прежний ZIP сохранён как исходный снимок реализации28.10.2026.
+- Compose config/build Passed. Первоначально3 healthy контейнера обслуживали4.4:9 migrations,
+  последняя20261027052222_TicketAttachments, WorkTasks отсутствовала. Maintenance infinite dates=0.
+- Сохранены IDs/image IDs/mounts прежних контейнеров и агрегированный fingerprint ключей без
+  вывода содержимого. API кратковременно остановлен; PostgreSQL не останавливался/не пересоздавался.
+- Создан защищённый pg_dump -Fc вне Git: `/Users/maksimbarannikov/.local/share/schoolcrm/backups/20261030-062331-before-work-tasks-021k0bp7/schoolcrm.dump` (338806 байт, directory0700/file0600).
+  pg_restore --list подтвердил14 прежних TABLE DATA entries. Полное восстановление этого backup
+  в данной операции не выполнялось. Index/snapshots/logs находятся только в защищённом каталоге.
+- Явный `docker compose run --rm --no-deps schoolcrm-api --migrate-database` выполнен дважды:
+  применена только20261028160510_WorkTasks; повтор: уже актуально. Всего10 migrations.
+  После обоих запусков совпали count+агрегированные fingerprints всех14 прежних таблиц,
+  включая Identity и bytea TicketAttachments, last_value/is_called TicketNumbers и Ticket Id+xmin.
+  WorkTasks пуста;3 RESTRICT FK и DueDate=date подтверждены.
+- `docker compose up -d --no-deps --no-build --wait schoolcrm-api schoolcrm-web` обновил только
+  API/Caddy. Все3 сервиса healthy. DB container/mounts, API key mount и key-ring fingerprint
+  идентичны прежним. Пользователи/пароли/роли/Tickets/comments/history/attachments не менялись.
+- Основной HTTP smoke Passed: live/ready, API404/405, auth/CSRF, anonymous restrictions и SPA.
+  WorkTasks list/detail/assignees/equipment anonymous401/no-store/ProblemDetails; OpenAPI содержит
+  GET/POST/list/detail/lookups и ровно6 полей create request. /tasks/index/JS/CSS побайтно совпали
+  с текущим web image и local dist. После HTTP прежние данные/sequence/xmin снова совпали.
+- Код/зависимости/миграции не менялись:239 unit/219 PostgreSQL integration/353 frontend passed
+  относятся к полной проверке той же реализации28.10.2026; повторный full suite не запускался.
+  Рабочий login владельца/создание тестовых поручений в основной БД не выполнялись. Функциональные
+  сценарии ранее прошли на disposable PostgreSQL/browser. Review/ручная приёмка5.1 ожидаются.
+- В этом задании обновлена только документация deployment. Git commit/push/reset/clean/checkout
+  не выполнялись; HEAD1ae643c сохранён. Stage5.2/5.3 не начаты.
+
+Открыть http://localhost:8080/tasks и обновить старую вкладку ⌘⇧R. Manager видит «Мои поручения»,
+Admin — «Назначенные мне». Исторические §26/README/исходный ZIP о основной схеме4.4 относятся к
+первоначальной реализации до текущего отдельного поручения. Следующие migrations/updates основной
+БД требуют нового разрешения. Production HTTPS/certificates/firewall/network/full restore остаются
+отдельными условиями пилота.
+
+
+## 28. Публикация Stage5.1 — разрешение владельца30.10.2026
+
+После обновления основного8080 владелец прямо поручил опубликовать результат в
+https://github.com/kartavy4/school-crm. Разрешены commit `feat: implement basic manager tasks` и
+fast-forward публикация main. Это не заменяет review/ручную приёмку5.1 и не разрешает5.2.
+
+Старт: main/HEAD/local origin/main1ae643c; GitHub compare→main identical,ahead0/behind0.51 изменение
+соответствует прежней реализации5.1 и документации deployment: все source/test/migration файлы
+побайтно совпали с проверенным ZIP, только5 deployment documents дополнены после него.
+Рабочие данные/.env/backups/keys/credentials/runtime artifacts исключены.239 unit/219 PostgreSQL
+integration/353 frontend — прежние успешные проверки той же реализации; основной migration/repeat/
+data preservation/health/HTTP/assets Passed30.10.2026 — §27. Код для публикации не изменялся.
+
+HTTPS Git без сохранённой авторизации и SSH без доверенного host key недоступны; используется
+подключённый GitHub connector, с проверкой tree SHA и fast-forward expected head. Разрешены только
+обычная публикация и согласование локального Git с опубликованным commit; force/reset/clean не нужны.
+Статусы старых разделов «commit/push не выполнялись» описывают момент до текущего поручения.

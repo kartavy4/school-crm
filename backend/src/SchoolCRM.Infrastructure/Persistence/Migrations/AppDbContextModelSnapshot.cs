@@ -315,6 +315,78 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolCRM.Domain.Tasks.WorkTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssignedToId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("EquipmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId");
+
+                    b.HasIndex("AssignedToId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex("CreatedById", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("WorkTasks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkTasks_Dates", "isfinite(\"DueDate\") AND isfinite(\"CreatedAt\") AND (\"UpdatedAt\" IS NULL OR isfinite(\"UpdatedAt\")) AND (\"CompletedAt\" IS NULL OR isfinite(\"CompletedAt\"))");
+
+                            t.HasCheckConstraint("CK_WorkTasks_Description", "\"Description\" IS NULL OR (\"Description\" ~ '[^[:space:]]' AND translate(\"Description\", E'\\r\\n\\t', '') !~ '[[:cntrl:]]')");
+
+                            t.HasCheckConstraint("CK_WorkTasks_Ids", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND \"CreatedById\" <> '00000000-0000-0000-0000-000000000000' AND \"AssignedToId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_WorkTasks_Priority", "\"Priority\" IN ('Low', 'Normal', 'High', 'Critical')");
+
+                            t.HasCheckConstraint("CK_WorkTasks_Status", "\"Status\" IN ('New', 'InProgress', 'Blocked', 'Completed', 'Cancelled')");
+
+                            t.HasCheckConstraint("CK_WorkTasks_Title", "\"Title\" ~ '[^[:space:]]' AND \"Title\" !~ '[[:cntrl:]]'");
+                        });
+                });
+
             modelBuilder.Entity("SchoolCRM.Domain.Tickets.Ticket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -462,6 +534,7 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_TicketAttachments_Ids", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND \"TicketId\" <> '00000000-0000-0000-0000-000000000000' AND \"UploadedById\" <> '00000000-0000-0000-0000-000000000000'");
 
                             t.HasCheckConstraint("CK_TicketAttachments_Name", "\"OriginalFileName\" = btrim(\"OriginalFileName\") AND \"OriginalFileName\" ~ '^[^.[:cntrl:]/\\\\:<>\"|?*⁄∕⧸／＼]+[.](jpg|jpeg|png|JPG|JPEG|PNG|[jJ][pP][eE]?[gG]|[pP][nN][gG])$'");
+
                             t.HasCheckConstraint("CK_TicketAttachments_Name_Unicode", "\"OriginalFileName\" !~ U&'[\\0001-\\001F\\007F-\\009F\\00AD\\0600-\\0605\\061C\\06DD\\070F\\0890-\\0891\\08E2\\180E\\200B-\\200F\\202A-\\202E\\2060-\\2064\\2066-\\206F\\FEFF\\FFF9-\\FFFB\\+010000-\\+10FFFF]' AND \"OriginalFileName\" = btrim(\"OriginalFileName\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')");
 
                             t.HasCheckConstraint("CK_TicketAttachments_Size", "\"SizeBytes\" BETWEEN 1 AND 10485760 AND octet_length(\"Content\") = \"SizeBytes\"");
@@ -728,6 +801,26 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_EquipmentMaintenanceRecords_Equipment_EquipmentId");
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tasks.WorkTask", b =>
+                {
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Domain.Equipment.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SchoolCRM.Domain.Tickets.Ticket", b =>

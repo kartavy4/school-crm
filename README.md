@@ -14,7 +14,7 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 4.1:** Completed / Accepted — независимый Code Review и окончательная приёмка подтверждены владельцем в задании4.2.
 **Stage 4.2:** Completed / Accepted — review и приёмка подтверждены владельцем в задании 4.3; commit `ac603cb`.
 **Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании4.4; commit `abfa666`.
-**Текущий этап:** Stage 4.4 — Secure Ticket Attachments: Implemented / Pending Independent Code Review.
+**Текущий этап:** Stage 5.1 — Basic Manager Tasks: Implemented / Pending Independent Code Review.
 
 ## Реализовано
 
@@ -30,7 +30,7 @@ SchoolCRM — локальная система для IT-заявок, учёт
 - Serilog, безопасные ProblemDetails, OpenAPI только в Development, health endpoints.
 - React `/login`: Ant Design Form, валидация, показ пароля, состояния загрузки и ошибки на русском.
 - Единый текущий пользователь через TanStack Query `/me`, защищённые маршруты и безопасный возврат после входа.
-- Имя/роли и выход в Header; очистка приватного query cache после logout. Навигационные заглушки сохранены.
+- Имя/роли и выход в Header; очистка приватного query cache после logout; навигация учитывает роли.
 - Admin-only `/users`: список, поиск/фильтры/пагинация, карточка, создание, профиль, роли,
   disable/enable/reset и безопасное одноразовое отображение временного пароля.
 - Реестр `/classrooms`: список/поиск/пагинация/карточка для сотрудников, создание/редактирование для Admin.
@@ -39,10 +39,11 @@ SchoolCRM — локальная система для IT-заявок, учёт
 - `/tickets`: собственные заявки Teacher, все заявки Admin, поиск/фильтры/страницы; `/tickets/:id` — карточка.
 - Admin: статус/приоритет/назначение активного Admin, xmin concurrency409, no-op и fresh CSRF.
 - Прежняя Teacher form создания, поиск кабинета/оборудования, серверный номер, подтверждение и переход к карточке.
+- `/tasks` и `/tasks/:id`: Manager создаёт поручения активным Admin; собственные created/assigned списки и карточка, без редактирования/выполнения до5.2/5.3.
 - Docker Compose: PostgreSQL, API, Caddy; наружу опубликован только localhost-порт Caddy.
 
-Создание, просмотр, обработка, комментарии и история IT-заявок реализованы на Stage 4.1–4.3. Вложения 4.4, поручения и Dashboard со статистикой пока не реализованы.
-**Основной localhost:8080 обновлён до Stage 4.3 по отдельному поручению владельца 27.10.2026.** Backup/migrate/repeat/сохранность прежних данных, sequence/xmin/ключей/volumes, health/HTTP/OpenAPI/assets проверены — PROJECT_STATE §21. Рабочие учётные записи и бизнес-записи не менялись; review и приёмка Stage 4.3 остаются ожидаемыми.
+Создание, просмотр, обработка, комментарии, история и вложения IT-заявок реализованы на Stage4.1–4.4. Базовые поручения реализованы в5.1; выполнение5.2/контроль5.3 и Dashboard не начаты.
+**Основной localhost:8080 обновлён до Stage5.1 30.10.2026 по отдельному поручению владельца.** Защищённый backup, миграция/repeat, сохранность14 прежних таблиц/sequence/xmin/keys/mounts,health/HTTP/OpenAPI/current assets проверены — PROJECT_STATE §27. Открыть http://localhost:8080/tasks и обновить старую вкладку ⌘⇧R. Review/ручная приёмка5.1 ожидаются; commit/push не выполнялись.
 Equipment ссылается на существующий Classroom; в карточке кабинета пока нет списка оборудования,
 связанных заявок или счётчиков.
 Ученики, оценки, посещаемость и управление учебным процессом не входят в SchoolCRM.
@@ -1438,3 +1439,110 @@ Checklist владельца:
 
 Предлагаемый commit: `feat: add secure ticket attachments`. Следующий план ROADMAP — Stage5.1,
 не начат и требует нового поручения. Stage4 целиком не объявляется принятым автоматически.
+
+
+## Базовые поручения — Stage 5.1
+
+**Implemented / Pending Independent Code Review,28.10.2026.** Полный отчёт/файлы/проверки/ограничения:
+[docs/STAGE_5_1_REPORT.md](docs/STAGE_5_1_REPORT.md), PROJECT_STATE §26.
+
+| Endpoint | Разрешения и результат |
+|---|---|
+| POST /api/work-tasks | Manager+CSRF;201 persisted detail и Location существующей карточки |
+| GET /api/work-tasks | created только Manager/свои; assigned только Admin/личные |
+| GET /api/work-tasks/{id} | создавший Manager либо назначенный Admin; чужая404 |
+| GET /api/work-tasks/assignees | Manager; активные Admin, только id/displayName |
+| GET /api/work-tasks/equipment | Manager; только id/name/classroomNumber для выбора |
+
+JSON POST: `title`, nullable `description`, required `assignedToId`, canonical `priority`
+(Low/Normal/High/Critical), required `dueDate` (`YYYY-MM-DD`), nullable `equipmentId`.
+Сервер задаёт Guid/CreatedById/CreatedAt UTC/Status New; UpdatedAt/CompletedAt null. Дополнительные
+серверные поля JSON игнорируются, не меняют авторство или статус. Title Trim1–200 без controls;
+Description Trim≤4000, CRLF/TAB разрешены, остальные controls запрещены, blank→null.
+Нет запрета прошлых календарных дат. Npgsql infinity conversions отключены runtime option до
+инициализации провайдера, чтобы0001-01-01/9999-12-31 оставались реальными date.
+
+Списки: page1/pageSize20, page1–1000000/size1–100, totalCount только своего scope; CreatedAt DESC/Id DESC.
+Если scope не передан: created для Manager, assigned для Admin-only. Lookup: search≤200, literal
+wildcards/серверные страницы. Числовые/неизвестные enum, даты/UUID/параметры →400; anonymous401,
+запрещённый endpoint/scope403, чужая карточка404, недопустимый исполнитель/исчезнувшее оборудование409.
+Сохраняются cookie/CSRF/IsActive/stamp/required-password/no-store/HTTPS/ProblemDetails.
+
+Исполнитель: существующий IsActive Admin, включая сочетания с Teacher/Manager. Проверка и insert
+в одной транзакции с user FOR UPDATE и membership/role FOR SHARE; prior disable/revoke→409,
+конкурентный write ждёт commit. Нет автоматического снятия старого назначения при последующем disable.
+Equipment optional, существует/FK RESTRICT; его поля/история не меняются. Нет прав на Tickets только
+из-за Manager. Users API по-прежнему не создаёт/не выдаёт Admin.
+
+Migration `20261028160510_WorkTasks`: одна новая таблица в прежнем AppDbContext,3 RESTRICT FK,
+varchar/checks/date/timestamptz и индексы (CreatedById,CreatedAt DESC,Id DESC),
+(AssignedToId,CreatedAt DESC,Id DESC), EquipmentId. Индекса DueDate нет: запросы5.1 по нему не фильтруют.
+Upgrade4.4/repeat/model/14 прежних таблиц/sequence/xmin/bytea проверены отдельно; прежние9 migrations
+не изменены. По отдельному поручению30.10.2026 новая migration применена к основной БД:10 migrations,
+backup/repeat/данные/keys/HTTP/assets проверены — PROJECT_STATE §27. Следующие migrate/up на8080
+требуют нового поручения. Startup не применяет миграции автоматически.
+
+React `/tasks` и `/tasks/:id`: «Мои поручения»/«Назначенные мне», role tabs, Ant Form/DatePicker,
+server selectors, список/карточка/loading/empty/error/retry. Teacher-only без навигации/без запросов.
+Admin только читает. При POST без подтверждения — warning, блокировка submit, проверить список перед
+повтором; нет automatic mutation retry/optimistic insert/storage формы. Enter в DatePicker подтверждает
+день без отправки формы. AbortSignal/identity query keys/private cache cleanup и fresh CSRF сохранены.
+Инвалидируются только нужные task lists. Current participant display names не исторические snapshots.
+
+Проверка только во временном окружении (создаёт PostgreSQL/key ring в tmpfs и вымышленные аккаунты):
+
+```bash
+node scripts/test-backend.mjs
+cd frontend
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm audit
+```
+
+Из корня: `docker compose config --quiet`, `docker compose build`, затем
+`node scripts/auth-browser-environment.mjs`. Записать путь показанного `credentials.json`.
+Запускать auth-heavy серии в отдельных минутных окнах, чтобы не получить штатный429:
+
+```bash
+SCHOOLCRM_URL=http://localhost:18080 node scripts/smoke.mjs
+SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS='<fixture/credentials.json>' node scripts/smoke-equipment.mjs
+SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS='<fixture/credentials.json>' node scripts/smoke-classrooms.mjs
+SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS='<fixture/credentials.json>' node scripts/smoke-tickets.mjs
+SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS='<fixture/credentials.json>' node scripts/smoke-ticket-attachments.mjs
+SCHOOLCRM_URL=http://localhost:18080 SCHOOLCRM_TEST_CREDENTIALS='<fixture/credentials.json>' node scripts/smoke-work-tasks.mjs
+```
+
+Equipment smoke первым на новой fixture. Tickets smoke создаёт prerequisite для Attachment smoke.
+Новый WorkTasks smoke использует также work-task-admins.json, созданный fixture: второй Admin и
+Manager+Admin только в tmpfs, без ослабления Users API. Credentials остаются0600 вне Git.
+Ctrl+C в процессе fixture удаляет только его временный проект, без volumes основной БД.
+
+Checklist ручной приёмки:
+
+1. Manager: войти, открыть «Поручения», создать название/описание/активный Admin/High/срок/Equipment.
+   Проверить подтверждение, карточку, перезагрузку и собственный список. Повторить без Equipment.
+2. Назначенный Admin: войти, открыть «Назначенные мне» и ту же карточку; нет действий изменения.
+3. Другой Manager/Admin: нет чужого поручения в списке, прямая карточка404. Teacher: нет меню,
+   прямой frontend URL сообщает об отсутствии прав, API403. Anonymous API401.
+4. Manager+Admin: оба scope; Manager+Teacher — свои созданные; Admin+Teacher — только личные назначения.
+5. Logout/login другим пользователем: нет прежних приватных данных. Required-change/disabled/revoked
+   session не обходит защиту. Проверить поля,400/409/5xx и потерю ответа: перед повтором проверить список.
+6. Проверить320×760/1280×800 и клавиатуру/Enter DatePicker; прежние Users/Classrooms/Equipment/
+   Maintenance/Tickets/comments/history/attachments продолжают работать. Принять либо вернуть review.
+
+Изменения статуса, завершение, переназначение, редактирование приоритета/срока, комментарии/история/
+уведомления/просрочка/срочная сортировка/Dashboard в5.1 отсутствуют.5.2/5.3 автоматически не начинать.
+
+
+### Основной Development после Stage5.1 —30.10.2026
+
+Открыть http://localhost:8080/tasks. Уже применена20261028160510_WorkTasks и обновлены API/web.
+Повторная миграция не добавила изменений;14 прежних таблиц/sequence/xmin/bytea,DB volume и ключи
+сессий сохранены. Backup вне Git: `/Users/maksimbarannikov/.local/share/schoolcrm/backups/20261030-062331-before-work-tasks-021k0bp7/schoolcrm.dump` (0700/0600), archive index проверен.
+Полное восстановление этого backup отдельно не запускалось.3 сервиса healthy; общий HTTP smoke,
+новые WorkTasks anonymous401/no-store/OpenAPI и точное совпадение JS/CSS с текущим образом прошли.
+Рабочий login владельца и mutations в основной БД не использовались. Прежние функциональные tests
+относятся к той же реализации, проверенной28.10.2026. Код/зависимости/миграции не менялись.
+Review/ручная приёмка ожидаются; commit/push/Stage5.2 не выполнялись. Детали — PROJECT_STATE §27.
