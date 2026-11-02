@@ -37,3 +37,20 @@ it('only known validation fields and auth/CSRF markers are exposed', async () =>
   error.response!.data.errors = { Title: ['Ошибка'], Description: [42], DueDate: ['Дата'], PasswordHash: ['secret'] }; mock.tasks.createError = error;
   await expect(createWorkTask(input, new AbortController().signal)).rejects.toMatchObject({ csrf: true, fields: { title: ['Ошибка'], dueDate: ['Дата'] } });
 });
+it('PUT sends only status/version, fresh CSRF and expected version without retry', async () => {
+  const { changeWorkTaskStatus } = await import('./workTasks');
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, id: 'admin-1', roles: ['Admin'] }; const signal = new AbortController().signal;
+  const result = await changeWorkTaskStatus({ id: 'task-42', status: 'InProgress', version: 42, priority: 'Critical' } as never, signal);
+  expect(result.status).toBe('InProgress'); expect(result.version).toBe(43);
+  await changeWorkTaskStatus({ id: 'task-42', status: 'Completed', version: 43 }, signal);
+  const requests = mock.transport.mock.calls.map(([c]) => c).filter(c => c.method === 'put');
+  expect(requests).toHaveLength(2); expect(JSON.parse(requests[0].data)).toEqual({ status: 'InProgress', version: 42 });
+  expect(requests.every(c => c.signal === signal && c.headers?.['X-CSRF-TOKEN'] === 'user-csrf')).toBe(true); expect(mock.server.csrfCalls).toBe(2);
+});
+it.each(['work_task_stale_version', 'work_task_invalid_transition'])('PUT exposes only known safe conflict code %s', async code => {
+  const { changeWorkTaskStatus } = await import('./workTasks');
+  const mock = mockWorkTasksServer(); mock.server.user = { ...testUser, id: 'admin-1', roles: ['Admin'] };
+  const error = httpError(409, 'SQL secret'); error.response!.data.code = code; mock.tasks.statusError = error;
+  await expect(changeWorkTaskStatus({ id: 'task-42', status: 'Completed', version: 42 }, new AbortController().signal)).rejects.toMatchObject({ status: 409, code });
+  expect(mock.transport.mock.calls.filter(([c]) => c.method === 'put')).toHaveLength(1);
+});

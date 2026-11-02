@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { currentUserKey, useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { clearPrivateQueries } from '../../auth/hooks/useAuthMutations';
 import type { CurrentUser } from '../../auth/types';
-import { createWorkTask, getWorkTask, listWorkTasks, taskAssignees, taskEquipment } from '../api/workTasks';
+import { changeWorkTaskStatus, createWorkTask, getWorkTask, listWorkTasks, taskAssignees, taskEquipment } from '../api/workTasks';
 import { WorkTasksApiError } from '../api/errors';
-import type { CreateWorkTask, TaskListQuery, TaskLookupQuery, TaskPage, TaskPerson, TaskEquipment, WorkTaskDetail } from '../types';
+import type { ChangeTaskStatus, CreateWorkTask, TaskListQuery, TaskLookupQuery, TaskPage, TaskPerson, TaskEquipment, WorkTaskDetail } from '../types';
 
 export const taskIdentity = (user: CurrentUser | null | undefined) => user ? `${user.id}:${[...user.roles].sort().join(',')}:${user.mustChangePassword}` : 'anonymous';
 export const workTaskKeys = {
@@ -30,12 +30,12 @@ function useTaskAccess(error: unknown) {
 }
 export function useWorkTasks(params: TaskListQuery) {
   const identity = taskIdentity(useCurrentUser().data);
-  const query = useQuery({ ...queryOptions, queryKey: workTaskKeys.list(params, identity), queryFn: ({ signal }) => listWorkTasks(params, signal) });
+  const query = useQuery({ ...queryOptions, staleTime: 0, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always', queryKey: workTaskKeys.list(params, identity), queryFn: ({ signal }) => listWorkTasks(params, signal) });
   useTaskAccess(query.error); return query;
 }
-export function useWorkTask(id: string) {
+export function useWorkTask(id: string, automaticRefresh = true) {
   const identity = taskIdentity(useCurrentUser().data);
-  const query = useQuery({ ...queryOptions, staleTime: 0, refetchOnMount: 'always', queryKey: workTaskKeys.detail(id, identity), queryFn: ({ signal }) => getWorkTask(id, signal) });
+  const query = useQuery({ ...queryOptions, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: automaticRefresh ? 'always' : false, refetchOnReconnect: automaticRefresh ? 'always' : false, queryKey: workTaskKeys.detail(id, identity), queryFn: ({ signal }) => getWorkTask(id, signal) });
   useTaskAccess(query.error); return query;
 }
 export function useTaskLookup(kind: 'assignees' | 'equipment', params: TaskLookupQuery) {
@@ -72,6 +72,37 @@ export function useCreateWorkTask(onCreated: (value: WorkTaskDetail) => void) {
   return { ...mutation, submit: (request: CreateWorkTask) => {
     const user = client.getQueryData<CurrentUser | null>(currentUserKey);
     if (active.current || !sameSession() || !user?.roles.includes('Manager') || user.mustChangePassword) return;
+    active.current = true; mutation.mutate(request);
+  } };
+}
+
+export function useWorkTaskStatus(onSaved: () => void, onFailure: (error: unknown) => void) {
+  const client = useQueryClient();
+  const identity = useRef(taskIdentity(client.getQueryData<CurrentUser | null>(currentUserKey)));
+  const controller = useRef<AbortController | null>(null);
+  const active = useRef(false);
+  useEffect(() => { const current = new AbortController(); controller.current = current; return () => current.abort(); }, []);
+  const sameSession = () => !controller.current?.signal.aborted && taskIdentity(client.getQueryData<CurrentUser | null>(currentUserKey)) === identity.current;
+  const mutation = useMutation({ retry: false, gcTime: 0, networkMode: 'always',
+    mutationFn: async (request: ChangeTaskStatus) => {
+      const result = await changeWorkTaskStatus(request, controller.current!.signal);
+      if (!sameSession()) return;
+      client.setQueryData(workTaskKeys.detail(request.id, identity.current), result);
+      void client.invalidateQueries({ queryKey: workTaskKeys.lists, predicate: q => q.queryKey[2] === identity.current });
+      onSaved();
+    },
+    onError: async error => {
+      if (!sameSession()) return;
+      onFailure(error);
+      if (!(error instanceof WorkTasksApiError)) return;
+      if (error.status === 401) { await clearPrivateQueries(client); if (sameSession()) client.setQueryData(currentUserKey, null); }
+      else if (error.passwordChangeRequired) await client.invalidateQueries({ queryKey: currentUserKey });
+    },
+    onSettled: () => { active.current = false; },
+  });
+  return { ...mutation, submit: (request: ChangeTaskStatus) => {
+    const user = client.getQueryData<CurrentUser | null>(currentUserKey);
+    if (active.current || !sameSession() || !user?.roles.includes('Admin') || user.mustChangePassword) return;
     active.current = true; mutation.mutate(request);
   } };
 }

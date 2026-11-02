@@ -26,6 +26,7 @@ services:
     environment:
       # This Compose file serves only localhost over HTTP. Production requires a separate HTTPS configuration.
       ASPNETCORE_ENVIRONMENT: Development
+      SchoolTimeZone: ${SCHOOL_TIME_ZONE:-Asia/Yekaterinburg}
       ConnectionStrings__SchoolCrm: 'Host=schoolcrm-db;Port=5432;Database=${POSTGRES_DB:?};Username=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?};Timeout=3;Command Timeout=3'
       DataProtection__KeysPath: /var/lib/schoolcrm/keys
     volumes:

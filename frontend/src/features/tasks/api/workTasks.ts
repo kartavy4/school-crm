@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { apiClient } from '../../../api/client';
 import { csrfHeaders } from '../../auth/api/auth';
-import type { CreateWorkTask, TaskEquipment, TaskListQuery, TaskLookupQuery, TaskPage, TaskPerson, WorkTaskDetail, WorkTaskItem } from '../types';
+import type { ChangeTaskStatus, CreateWorkTask, TaskEquipment, TaskListQuery, TaskLookupQuery, TaskPage, TaskPerson, WorkTaskDetail, WorkTaskItem } from '../types';
 import { safeTaskError, WorkTasksApiError } from './errors';
 
 async function read<T>(path: string, params: TaskListQuery | TaskLookupQuery | undefined, signal: AbortSignal) {
@@ -20,6 +20,20 @@ export async function createWorkTask(body: CreateWorkTask, signal: AbortSignal) 
       priority: body.priority, dueDate: body.dueDate, equipmentId: body.equipmentId,
     }, { headers, signal });
     if (response.status !== 201) throw new WorkTasksApiError();
+    return response.data;
+  } catch (error) {
+    if (axios.isCancel(error) || error instanceof WorkTasksApiError) throw error;
+    throw safeTaskError(error);
+  }
+}
+
+export async function changeWorkTaskStatus(body: ChangeTaskStatus, signal: AbortSignal) {
+  try {
+    const headers = await csrfHeaders(signal);
+    const response = await apiClient.put<WorkTaskDetail>(`/work-tasks/${body.id}/status`, {
+      status: body.status, version: body.version,
+    }, { headers, signal });
+    if (response.status !== 200) throw new WorkTasksApiError();
     return response.data;
   } catch (error) {
     if (axios.isCancel(error) || error instanceof WorkTasksApiError) throw error;

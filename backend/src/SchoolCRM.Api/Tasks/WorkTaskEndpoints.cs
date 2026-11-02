@@ -17,7 +17,7 @@ public static class WorkTaskEndpoints
             var scope = query.Scope ?? (user.IsInRole(AuthorizationPolicies.Manager) ? "created" : "assigned");
             if (!user.IsInRole(scope == "created" ? AuthorizationPolicies.Manager : AuthorizationPolicies.Admin)) return Results.Forbid();
             return Results.Ok(await tasks.ListAsync(id, query with { Scope = scope }, token));
-        }).WithSummary("Собственные созданные (Manager) либо назначенные (Admin) поручения; CreatedAt DESC, Id DESC")
+        }).WithSummary("Свои поручения: фильтры priority/dueFrom/dueTo/overdueOnly, sort=createdDesc|urgency")
             .Produces<WorkTaskPage>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403);
         reads.MapGet("/{id}", async (string id, ClaimsPrincipal user, IWorkTaskService tasks, CancellationToken token) =>
         {
@@ -53,6 +53,27 @@ public static class WorkTaskEndpoints
             };
         }).AddEndpointFilter<CsrfValidationFilter>().WithSummary("Создать поручение: активный Admin, приоритет, календарный срок; статус New")
             .Produces<WorkTaskDetail>(201).ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(409);
+
+        endpoints.MapPut("/api/work-tasks/{id}/status", async (string id, ChangeWorkTaskStatusRequest request,
+            ClaimsPrincipal user, IWorkTaskService tasks, CancellationToken token) =>
+        {
+            if (!Guid.TryParse(id, out var key) || key == Guid.Empty)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Id"] = ["Укажите непустой UUID."] });
+            if (!UserId(user, out var actorId)) return Results.Unauthorized();
+            var result = await tasks.ChangeStatusAsync(key, actorId, request, token);
+            return result.Error switch
+            {
+                WorkTaskError.Validation => Results.ValidationProblem(result.Errors!),
+                WorkTaskError.NotFound => Results.Problem(statusCode: 404, title: "Поручение не найдено."),
+                WorkTaskError.StaleVersion => Results.Problem(statusCode: 409, title: "Поручение изменилось. Обновите данные.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_stale_version" }),
+                WorkTaskError.InvalidTransition => Results.Problem(statusCode: 409, title: "Переход из текущего статуса недоступен.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_invalid_transition" }),
+                _ => Results.Ok(result.Value)
+            };
+        }).RequireAuthorization(AuthorizationPolicies.Admin).AddEndpointFilter<CsrfValidationFilter>()
+            .WithTags("WorkTasks").WithSummary("Рабочий статус личного назначения Admin; expected xmin version, без повторного открытия и отмены")
+            .Produces<WorkTaskDetail>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
     }
 
     private static bool UserId(ClaimsPrincipal user, out Guid id)

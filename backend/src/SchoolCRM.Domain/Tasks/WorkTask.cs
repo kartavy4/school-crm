@@ -19,6 +19,26 @@ public sealed class WorkTask
     public DateTime? UpdatedAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
 
+    public WorkTaskStatusChange ChangeStatus(TaskStatus status, DateTime utcNow)
+    {
+        if (!Enum.IsDefined(status) || status == TaskStatus.Cancelled)
+            return WorkTaskStatusChange.InvalidTransition;
+        if (status == Status) return WorkTaskStatusChange.Unchanged;
+        var allowed = Status switch
+        {
+            TaskStatus.New => status is TaskStatus.InProgress or TaskStatus.Blocked or TaskStatus.Completed,
+            TaskStatus.InProgress => status is TaskStatus.Blocked or TaskStatus.Completed,
+            TaskStatus.Blocked => status is TaskStatus.InProgress or TaskStatus.Completed,
+            _ => false
+        };
+        if (!allowed) return WorkTaskStatusChange.InvalidTransition;
+        if (utcNow.Kind != DateTimeKind.Utc) throw new ArgumentException("Требуется серверное время UTC.", nameof(utcNow));
+        Status = status;
+        UpdatedAt = utcNow;
+        CompletedAt = status == TaskStatus.Completed ? utcNow : null;
+        return WorkTaskStatusChange.Changed;
+    }
+
     public static WorkTask Create(string? title, string? description, Guid createdById, Guid assignedToId,
         TaskPriority priority, DateOnly dueDate, Guid? equipmentId = null)
     {
@@ -46,3 +66,5 @@ public sealed class WorkTask
         return errors;
     }
 }
+
+public enum WorkTaskStatusChange { Unchanged, Changed, InvalidTransition }

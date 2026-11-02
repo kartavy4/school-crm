@@ -2,7 +2,7 @@ import axios from 'axios';
 
 export class WorkTasksApiError extends Error {
   constructor(public readonly status?: number, public readonly passwordChangeRequired = false,
-    public readonly csrf = false, public readonly fields: Record<string, string[]> = {}) { super('WorkTasks API request failed'); }
+    public readonly csrf = false, public readonly fields: Record<string, string[]> = {}, public readonly code?: string) { super('WorkTasks API request failed'); }
 }
 export function safeTaskError(error: unknown) {
   if (!axios.isAxiosError(error)) return new WorkTasksApiError();
@@ -13,7 +13,8 @@ export function safeTaskError(error: unknown) {
     if (Array.isArray(messages) && messages.every(message => typeof message === 'string')) fields[field[0].toLowerCase() + field.slice(1)] = messages;
   }
   return new WorkTasksApiError(error.response?.status, problem?.code === 'password_change_required',
-    problem?.title === 'Недействительный CSRF-токен. Обновите токен и повторите запрос.', fields);
+    problem?.title === 'Недействительный CSRF-токен. Обновите токен и повторите запрос.', fields,
+    ['work_task_stale_version', 'work_task_invalid_transition'].includes(problem?.code) ? problem.code : undefined);
 }
 export const unknownTaskOutcome = (error: unknown) => !(error instanceof WorkTasksApiError) || error.status === undefined || error.status >= 500;
 export function taskErrorMessage(error: unknown, creating = false): string {
@@ -29,4 +30,12 @@ export function taskErrorMessage(error: unknown, creating = false): string {
     if (error.status === 429) return 'Слишком много запросов. Подождите и повторите вручную.';
   }
   return 'Не удалось загрузить данные. Повторите запрос.';
+}
+
+export function taskStatusErrorMessage(error: unknown) {
+  if (unknownTaskOutcome(error)) return 'Результат изменения неизвестен. Статус мог сохраниться. Обновите данные перед новым действием.';
+  if (error instanceof WorkTasksApiError && error.status === 409)
+    return error.code === 'work_task_invalid_transition' ? 'Переход из текущего статуса недоступен. Обновите данные.'
+      : 'Поручение изменилось. Обновите данные перед новым действием.';
+  return taskErrorMessage(error);
 }

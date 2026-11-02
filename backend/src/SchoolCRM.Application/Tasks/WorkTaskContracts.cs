@@ -1,4 +1,7 @@
 using SchoolCRM.Domain.Tasks;
+using System.Globalization;
+using System.Text.Json.Serialization;
+using WorkTaskStatus = SchoolCRM.Domain.Tasks.TaskStatus;
 
 namespace SchoolCRM.Application.Tasks;
 
@@ -14,22 +17,47 @@ public sealed record CreateWorkTaskRequest(string? Title, string? Description, G
 public sealed record WorkTaskPerson(Guid Id, string DisplayName);
 public sealed record WorkTaskEquipment(Guid Id, string Name, string? ClassroomNumber);
 public sealed record WorkTaskListItem(Guid Id, string Title, string Priority, string Status, DateOnly DueDate,
-    DateTime CreatedAt, WorkTaskPerson CreatedBy, WorkTaskPerson AssignedTo, WorkTaskEquipment? Equipment);
+    DateTime CreatedAt, WorkTaskPerson CreatedBy, WorkTaskPerson AssignedTo, WorkTaskEquipment? Equipment,
+    bool IsOverdue, uint Version);
 public sealed record WorkTaskDetail(Guid Id, string Title, string? Description, string Priority, string Status,
     DateOnly DueDate, DateTime CreatedAt, DateTime? UpdatedAt, DateTime? CompletedAt,
-    WorkTaskPerson CreatedBy, WorkTaskPerson AssignedTo, WorkTaskEquipment? Equipment);
+    WorkTaskPerson CreatedBy, WorkTaskPerson AssignedTo, WorkTaskEquipment? Equipment, bool IsOverdue, uint Version);
 public sealed record WorkTaskPage(IReadOnlyList<WorkTaskListItem> Items, int Page, int PageSize, int TotalCount);
 public sealed record WorkTaskAssigneePage(IReadOnlyList<WorkTaskPerson> Items, int Page, int PageSize, int TotalCount);
 public sealed record WorkTaskEquipmentPage(IReadOnlyList<WorkTaskEquipment> Items, int Page, int PageSize, int TotalCount);
-public enum WorkTaskError { Validation, InvalidAssignee, Conflict }
+public enum WorkTaskError { Validation, InvalidAssignee, Conflict, NotFound, StaleVersion, InvalidTransition }
 public sealed record WorkTaskResult(WorkTaskDetail? Value = null, WorkTaskError? Error = null, Dictionary<string, string[]>? Errors = null);
 
-public sealed record WorkTaskListQuery(int Page = 1, int PageSize = 20, string? Scope = null)
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ChangeWorkTaskStatusRequest(string? Status, [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version)
 {
+    public Dictionary<string, string[]> Validate()
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (!Enum.TryParse<WorkTaskStatus>(Status, out var value) || Enum.GetName(value) != Status || value == WorkTaskStatus.Cancelled)
+            errors[nameof(Status)] = ["Укажите канонический рабочий статус поручения; отмена исполнителем недоступна."];
+        if (Version == 0) errors[nameof(Version)] = ["Укажите версию поручения."];
+        return errors;
+    }
+}
+
+public sealed record WorkTaskListQuery(int Page = 1, int PageSize = 20, string? Scope = null,
+    string? Priority = null, string? DueFrom = null, string? DueTo = null, bool? OverdueOnly = null, string? Sort = null)
+{
+    public DateOnly? FromDate => ParseDate(DueFrom);
+    public DateOnly? ToDate => ParseDate(DueTo);
+    private static DateOnly? ParseDate(string? text) => DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+        DateTimeStyles.None, out var date) ? date : null;
     public Dictionary<string, string[]> Validate()
     {
         var errors = new WorkTaskLookupQuery(Page, PageSize).Validate();
         if (Scope is not null && Scope is not ("created" or "assigned")) errors[nameof(Scope)] = ["Выберите created или assigned."];
+        if (Priority is not null && (!Enum.TryParse<TaskPriority>(Priority, out var priority) || Enum.GetName(priority) != Priority))
+            errors[nameof(Priority)] = ["Выберите допустимый приоритет."];
+        if (DueFrom is not null && FromDate is null) errors[nameof(DueFrom)] = ["Укажите дату YYYY-MM-DD."];
+        if (DueTo is not null && ToDate is null) errors[nameof(DueTo)] = ["Укажите дату YYYY-MM-DD."];
+        if (FromDate > ToDate) errors[nameof(DueTo)] = ["Конец диапазона должен быть не раньше начала."];
+        if (Sort is not null && Sort is not ("createdDesc" or "urgency")) errors[nameof(Sort)] = ["Выберите createdDesc или urgency."];
         return errors;
     }
 }
@@ -50,6 +78,7 @@ public interface IWorkTaskService
     Task<WorkTaskResult> CreateAsync(Guid authorId, CreateWorkTaskRequest request, CancellationToken token);
     Task<WorkTaskPage> ListAsync(Guid userId, WorkTaskListQuery query, CancellationToken token);
     Task<WorkTaskDetail?> GetAsync(Guid id, Guid userId, bool manager, bool admin, CancellationToken token);
+    Task<WorkTaskResult> ChangeStatusAsync(Guid id, Guid actorId, ChangeWorkTaskStatusRequest request, CancellationToken token);
     Task<WorkTaskAssigneePage> AssigneesAsync(WorkTaskLookupQuery query, CancellationToken token);
     Task<WorkTaskEquipmentPage> EquipmentAsync(WorkTaskLookupQuery query, CancellationToken token);
 }

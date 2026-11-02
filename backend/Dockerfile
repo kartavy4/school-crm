@@ -22,10 +22,11 @@ RUN dotnet publish backend/src/SchoolCRM.Api/SchoolCRM.Api.csproj -c Release --n
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.13-alpine3.24 AS runtime
 WORKDIR /app
-COPY --from=publish /app/publish ./
-RUN mkdir -p /var/lib/schoolcrm/keys \
+RUN apk add --no-cache tzdata \
+    && mkdir -p /var/lib/schoolcrm/keys \
     && chown "$APP_UID" /var/lib/schoolcrm/keys \
     && chmod 700 /var/lib/schoolcrm/keys
+COPY --from=publish /app/publish ./
 ENV ASPNETCORE_HTTP_PORTS=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 USER $APP_UID

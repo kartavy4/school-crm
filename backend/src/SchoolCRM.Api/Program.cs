@@ -24,6 +24,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddSingleton(TimeProvider.System);
+var schoolTimeZone = TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["SchoolTimeZone"]
+    ?? throw new InvalidOperationException("Настройте SchoolTimeZone."));
+builder.Services.AddSingleton(provider => new SchoolCRM.Application.Tasks.SchoolCalendar(
+    provider.GetRequiredService<TimeProvider>(), schoolTimeZone));
 builder.Services.AddSchoolCrmDataProtection(builder.Configuration, builder.Environment);
 builder.Services.AddSchoolCrmAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("postgresql", tags: ["ready"]);

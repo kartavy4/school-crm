@@ -194,13 +194,13 @@ public sealed class WorkTaskEndpointTests
         await using var database = await AuthenticationTestDatabase.CreateAsync(); var author = await database.CreateUserAsync(AppRoles.Manager); var candidate = await database.CreateUserAsync(AppRoles.Admin);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var assigning = Context(database, new BeforeSave(async _ => { ready.TrySetResult(); await release.Task.WaitAsync(TimeSpan.FromSeconds(10)); }));
-        var creation = new WorkTaskService(assigning).CreateAsync(author.Id, Input(candidate.Id), default);
+        var creation = new WorkTaskService(assigning, new SchoolCalendar(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg"))).CreateAsync(author.Id, Input(candidate.Id), default);
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(10)); await using var competing = Context(database);
         var change = removeRole ? competing.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"AspNetUserRoles\" WHERE \"UserId\" = {candidate.Id}")
             : competing.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"AspNetUsers\" SET \"IsActive\" = false WHERE \"Id\" = {candidate.Id}");
         try { Assert.NotSame(change, await Task.WhenAny(change, Task.Delay(150))); } finally { release.TrySetResult(); }
         Assert.Null((await creation).Error); await change;
-        Assert.Equal(WorkTaskError.InvalidAssignee, (await new WorkTaskService(competing).CreateAsync(author.Id, Input(candidate.Id), default)).Error);
+        Assert.Equal(WorkTaskError.InvalidAssignee, (await new WorkTaskService(competing, new SchoolCalendar(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg"))).CreateAsync(author.Id, Input(candidate.Id), default)).Error);
         Assert.Single(await competing.WorkTasks.ToListAsync());
     }
 
@@ -209,7 +209,7 @@ public sealed class WorkTaskEndpointTests
     {
         await using var database = await AuthenticationTestDatabase.CreateAsync(); var author = await database.CreateUserAsync(AppRoles.Manager); var admin = await database.CreateUserAsync(AppRoles.Admin); var device = await SeedEquipment(database);
         await using var racing = Context(database, new BeforeSave(async _ => { await using var other = Context(database); await other.Equipment.Where(e => e.Id == device.Id).ExecuteDeleteAsync(); }));
-        var result = await new WorkTaskService(racing).CreateAsync(author.Id, Input(admin.Id) with { EquipmentId = device.Id }, default);
+        var result = await new WorkTaskService(racing, new SchoolCalendar(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg"))).CreateAsync(author.Id, Input(admin.Id) with { EquipmentId = device.Id }, default);
         Assert.Equal(WorkTaskError.Conflict, result.Error); Assert.Empty(await racing.WorkTasks.AsNoTracking().ToListAsync());
         using var manager = await Browser(database, author); await Create(manager, Input(admin.Id));
         await using var db = Context(database); await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX \"TestWorkTaskFailure\" ON \"WorkTasks\" (\"Title\")");
@@ -228,7 +228,7 @@ public sealed class WorkTaskEndpointTests
         await using var db = Context(database); await db.Database.ExecuteSqlRawAsync("UPDATE \"WorkTasks\" SET \"CreatedAt\" = '2026-10-28T00:00:00Z'");
         var sorted = await db.WorkTasks.OrderByDescending(t => t.Id).Select(t => t.Id).ToListAsync();
         var commands = new ReadCommands(); await using var projected = Context(database, commands);
-        var service = new WorkTaskService(projected);
+        var service = new WorkTaskService(projected, new SchoolCalendar(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg")));
         for (var i = 0; i < 3; i++)
         {
             commands.Sql.Clear(); var page = await service.ListAsync(author.Id, new(i + 1, 1, "created"), default);

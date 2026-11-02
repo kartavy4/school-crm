@@ -6,10 +6,11 @@ using SchoolCRM.Application.Tasks;
 using SchoolCRM.Domain.Tasks;
 using SchoolCRM.Infrastructure.Persistence;
 using SchoolCRM.Infrastructure.Users;
+using WorkTaskStatus = SchoolCRM.Domain.Tasks.TaskStatus;
 
 namespace SchoolCRM.Infrastructure.Tasks;
 
-public sealed class WorkTaskService(AppDbContext db) : IWorkTaskService
+public sealed class WorkTaskService(AppDbContext db, SchoolCalendar calendar) : IWorkTaskService
 {
     public async Task<WorkTaskResult> CreateAsync(Guid authorId, CreateWorkTaskRequest request, CancellationToken token)
     {
@@ -38,24 +39,51 @@ public sealed class WorkTaskService(AppDbContext db) : IWorkTaskService
         { return new(Error: WorkTaskError.Conflict); }
     }
 
+    public async Task<WorkTaskResult> ChangeStatusAsync(Guid id, Guid actorId, ChangeWorkTaskStatusRequest request, CancellationToken token)
+    {
+        var errors = request.Validate();
+        if (errors.Count != 0) return new(Error: WorkTaskError.Validation, Errors: errors);
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        var task = await db.WorkTasks.SingleOrDefaultAsync(t => t.Id == id && t.AssignedToId == actorId, token);
+        if (task is null) return new(Error: WorkTaskError.NotFound);
+        if (db.Entry(task).Property<uint>("Version").CurrentValue != request.Version)
+            return new(Error: WorkTaskError.StaleVersion);
+        var change = task.ChangeStatus(Enum.Parse<WorkTaskStatus>(request.Status!), calendar.UtcNow);
+        if (change == WorkTaskStatusChange.InvalidTransition) return new(Error: WorkTaskError.InvalidTransition);
+        try
+        {
+            if (change == WorkTaskStatusChange.Changed) await db.SaveChangesAsync(token);
+            else
+            {
+                // Validate no-op under a row lock: no UPDATE, timestamps or xmin change.
+                var versions = await db.Database.SqlQuery<long>($"SELECT xmin::text::bigint AS \"Value\" FROM \"WorkTasks\" WHERE \"Id\" = {id} AND \"AssignedToId\" = {actorId} FOR SHARE").ToListAsync(token);
+                if (versions.Count != 1 || versions[0] != request.Version) return new(Error: WorkTaskError.StaleVersion);
+            }
+            var value = await GetAsync(id, actorId, false, true, token);
+            await transaction.CommitAsync(token);
+            return new(value);
+        }
+        catch (DbUpdateConcurrencyException) { return new(Error: WorkTaskError.StaleVersion); }
+    }
+
     public async Task<WorkTaskPage> ListAsync(Guid userId, WorkTaskListQuery query, CancellationToken token)
     {
-        // Endpoint has validated the caller's role for this exact scope before any SQL.
+        // Endpoint validates the role for this exact scope before any SQL. Ownership precedes count/filter/page.
         var tasks = db.WorkTasks.AsNoTracking().Where(t => query.Scope == "created" ? t.CreatedById == userId : t.AssignedToId == userId);
-        var count = await tasks.CountAsync(token);
-        var items = await Rows(tasks.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
-            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize))
-            .OrderByDescending(r => r.Task.CreatedAt).ThenByDescending(r => r.Task.Id)
+        var rows = WorkTaskSchedule.For(tasks, calendar.Today).Filter(query);
+        var count = await rows.CountAsync(token);
+        var items = await WithLabels(rows).Sort(query.Sort).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .Select(r => new WorkTaskListItem(r.Task.Id, r.Task.Title, r.Task.Priority.ToString(), r.Task.Status.ToString(),
                 r.Task.DueDate, r.Task.CreatedAt, new WorkTaskPerson(r.Task.CreatedById, r.AuthorName),
                 new WorkTaskPerson(r.Task.AssignedToId, r.AssigneeName), r.Task.EquipmentId == null ? null :
-                    new WorkTaskEquipment(r.Task.EquipmentId.Value, r.EquipmentName!, r.ClassroomNumber))).ToListAsync(token);
+                    new WorkTaskEquipment(r.Task.EquipmentId.Value, r.EquipmentName!, r.ClassroomNumber),
+                r.IsOverdue, EF.Property<uint>(r.Task, "Version"))).ToListAsync(token);
         return new(items, query.Page, query.PageSize, count);
     }
 
     public Task<WorkTaskDetail?> GetAsync(Guid id, Guid userId, bool manager, bool admin, CancellationToken token)
-        => Rows(db.WorkTasks.AsNoTracking().Where(t => t.Id == id &&
-            ((manager && t.CreatedById == userId) || (admin && t.AssignedToId == userId))))
+        => WithLabels(WorkTaskSchedule.For(db.WorkTasks.AsNoTracking().Where(t => t.Id == id &&
+            ((manager && t.CreatedById == userId) || (admin && t.AssignedToId == userId))), calendar.Today))
             .Select(Detail).SingleOrDefaultAsync(token);
 
     public async Task<WorkTaskAssigneePage> AssigneesAsync(WorkTaskLookupQuery query, CancellationToken token)
@@ -89,25 +117,25 @@ public sealed class WorkTaskService(AppDbContext db) : IWorkTaskService
     }
 
     private static string Pattern(string text) => "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-    private IQueryable<ReadRow> Rows(IQueryable<WorkTask> tasks) =>
-        from task in tasks
+    private IQueryable<ReadRow> WithLabels(IQueryable<WorkTaskSchedule> rows) =>
+        from schedule in rows
+        let task = schedule.Task
         join author in db.Users.AsNoTracking() on task.CreatedById equals author.Id
         join assignee in db.Users.AsNoTracking() on task.AssignedToId equals assignee.Id
         join device in db.Equipment.AsNoTracking() on task.EquipmentId equals device.Id into devices
         from device in devices.DefaultIfEmpty()
         join room in db.Classrooms.AsNoTracking() on device.ClassroomId equals room.Id into rooms
         from room in rooms.DefaultIfEmpty()
-        select new ReadRow { Task = task, AuthorName = author.DisplayName, AssigneeName = assignee.DisplayName,
+        select new ReadRow { Task = task, IsActive = schedule.IsActive, IsOverdue = schedule.IsOverdue, AuthorName = author.DisplayName, AssigneeName = assignee.DisplayName,
             EquipmentName = device == null ? null : device.Name, ClassroomNumber = room == null ? null : room.Number };
 
     private static readonly Expression<Func<ReadRow, WorkTaskDetail>> Detail = r => new WorkTaskDetail(
         r.Task.Id, r.Task.Title, r.Task.Description, r.Task.Priority.ToString(), r.Task.Status.ToString(), r.Task.DueDate,
         r.Task.CreatedAt, r.Task.UpdatedAt, r.Task.CompletedAt, new WorkTaskPerson(r.Task.CreatedById, r.AuthorName),
         new WorkTaskPerson(r.Task.AssignedToId, r.AssigneeName), r.Task.EquipmentId == null ? null :
-            new WorkTaskEquipment(r.Task.EquipmentId.Value, r.EquipmentName!, r.ClassroomNumber));
-    private sealed class ReadRow
+            new WorkTaskEquipment(r.Task.EquipmentId.Value, r.EquipmentName!, r.ClassroomNumber), r.IsOverdue, EF.Property<uint>(r.Task, "Version"));
+    private sealed class ReadRow : WorkTaskSchedule
     {
-        public WorkTask Task { get; init; } = null!;
         public string AuthorName { get; init; } = null!;
         public string AssigneeName { get; init; } = null!;
         public string? EquipmentName { get; init; }

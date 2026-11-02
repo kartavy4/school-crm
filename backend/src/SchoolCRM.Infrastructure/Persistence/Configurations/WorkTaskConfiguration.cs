@@ -19,6 +19,7 @@ public sealed class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
             table.HasCheckConstraint("CK_WorkTasks_Dates", "isfinite(\"DueDate\") AND isfinite(\"CreatedAt\") AND (\"UpdatedAt\" IS NULL OR isfinite(\"UpdatedAt\")) AND (\"CompletedAt\" IS NULL OR isfinite(\"CompletedAt\"))");
         });
         builder.HasKey(t => t.Id);
+        builder.Property<uint>("Version").IsRowVersion();
         builder.Property(t => t.Title).IsRequired().HasMaxLength(WorkTask.TitleMaxLength);
         builder.Property(t => t.Description).HasMaxLength(WorkTask.DescriptionMaxLength);
         builder.Property(t => t.Priority).HasConversion<string>().IsRequired().HasMaxLength(16);

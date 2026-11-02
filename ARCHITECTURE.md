@@ -489,6 +489,18 @@ React /tasks и /tasks/:id: список/форма/карточка, Admin read
 CSRF/no POST retry/unknown-outcome warning. Изменения/выполнение/история/комментарии Tasks остаются
 планом5.2/5.3; не реализованы. Полные контракты и проверка — README и docs/STAGE_5_1_REPORT.md.
 
+**Дополнение 5.2 (02.11.2026, Implemented / Pending Independent Code Review).**
+`WorkTask.ChangeStatus` контролирует рабочие переходы. Только назначенный Admin вызывает
+`PUT /api/work-tasks/{id}/status` с CSRF и ожидаемым xmin. EF использует теневое свойство
+Version. При повторе текущего статуса сервер проверяет xmin под блокировкой FOR SHARE, не выполняя
+UPDATE. Устаревшая версия и недопустимый переход возвращают 409 с разными кодами.
+
+SchoolCalendar получает время через TimeProvider и определяет календарную дату в SchoolTimeZone.
+Список и карточка используют одно выражение просрочки. Фильтры, сортировка и пагинация выполняются
+в SQL. React запрашивает данные при возврате во вкладку; при конфликте или потере ответа требуется
+явное обновление карточки. Новых таблиц, миграций или слоёв нет.
+[Контракты и проверка](docs/STAGE_5_2_REPORT.md).
+
 ### 6.5. Dashboard
 
 Dashboard — представление данных из существующих модулей.
@@ -854,7 +866,7 @@ Prometheus, Grafana и другие системы наблюдаемости н
 7. Testing & Security.
 8. Local Production Deployment.
 
-Текущий этап: Stage5.1 — Basic Manager Tasks (Implemented / Pending Independent Code Review,28.10.2026). Владелец подтвердил статический review4.4 и разрешил5.1. Основной архитектурный подход сохранён.
+Текущий этап: Stage 5.2 — Task Execution & Overdue Tracking (Implemented / Pending Independent Code Review, 02.11.2026). Владелец подтвердил статический review 5.1 и разрешил 5.2. Основной архитектурный подход сохранён.
 
 Первоначальный аудит выполнен на Stage 0 — Project Preparation. После проверки семи документов и исправления статусных неточностей Stage 0 завершён. Архитектурные решения не изменялись.
 
