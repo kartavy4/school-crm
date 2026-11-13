@@ -2,10 +2,10 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 5.2 — Task Execution & Overdue Tracking: Verified / Delivered to Local Development (manual check optional) — 14.11.2026
+**Текущий этап:** Stage 5.2 — Task Execution & Overdue Tracking: Completed — automated verification, review, local delivery and publication passed; manual check optional (14.11.2026)
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 14.11.2026 (постоянное разрешение AGENTS §16.1; доставка в Development выполнена, GitHub-авторизация готова, публикация текущей доставки ещё не выполнена)
+**Дата:** 14.11.2026 (постоянное разрешение AGENTS §16.1; доставка в Development и публикация в `main` выполнены, ручная проверка владельцем необязательна)
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -28,9 +28,9 @@
 Обновлены API и Caddy; схема осталась на 10 миграциях. Проверки развёртывания — §30 и §33.
 Владелец подтвердил статический review 5.1 без блокирующих замечаний и разрешил 5.2.
 Независимый review 5.2 пройден 14.11.2026 без блокирующих замечаний (§32); доставка в основной
-Development выполнена по постоянному разрешению §16.1 (§33). Ручная проверка владельцем не
-обязательна и не выполнялась. GitHub-авторизация готова, `origin/main` совпадает с локальным
-`main` на `cd33138`; публикация текущей доставки ещё не выполнена (§33).
+Development и публикация в `main` выполнены по постоянному разрешению §16.1 (§33). Ручная проверка
+владельцем не обязательна и не выполнялась. Stage 5 целиком не завершён; Stage 5.3 не начат и не
+разрешён.
 
 ## 1. Область и история
 
@@ -2515,12 +2515,14 @@ HTTPS/сертификаты/firewall/backup-restore/нагрузка/школь
 не начинать. Код, тесты, зависимости, конфигурация и основная БД не менялись; commit/push не выполнялись.
 
 **Уточнение от 14.11.2026.** Этот пункт отражал состояние до смены рабочего процесса. Сейчас
-актуальный план — §33: ручная приёмка необязательна и не блокирует доставку; следующий шаг —
-настроить GitHub-аутентификацию и повторить обычный push. Stage 5.3 автоматически не начинать.
+актуальный план — §33: публикация и доставка уже выполнены, ручная проверка необязательна и не
+блокирует завершение. Следующий шаг — отдельное задание владельца на Stage 5.3; автоматически
+не начинать.
 
-## 33. Постоянное разрешение AGENTS §16.1 и доставка Stage 5.2 в Development — 14.11.2026
+## 33. Постоянное разрешение AGENTS §16.1, доставка и публикация Stage 5.2 — 14.11.2026
 
-**Verified / Delivered to Local Development (manual check optional).**
+**Completed — automated verification, review, local delivery and publication passed; manual check
+optional.**
 Владелец изменил рабочий процесс: ручная приёмка больше не является условием доставки.
 Постоянное разрешение AGENTS.md §16.1 (14.11.2026) допускает после успешных применимых builds/tests
 и review без блокирующих findings выполнить backup, штатную безопасную миграцию, обновить основной
@@ -2590,26 +2592,36 @@ localhost:8080, проверить health/HTTP/assets, затем создать
   business data, `xmin` 16 таблиц, `TicketNumbers` sequence, история миграций и keys не изменились.
 - `node scripts/smoke.mjs`, контракты work-tasks и побайтное совпадение HTML/JS/CSS — снова Passed.
 
-### Публикация в GitHub — авторизация готова, публикация ещё не выполнена
+### Публикация в GitHub — выполнена
 
-Прежний блокер авторизации **устранён**. 14.11.2026 владелец успешно завершил авторизацию через
-web-flow GitHub CLI:
+Публикация текущей доставки **успешно завершена** обычным fast-forward push:
 
-- `gh auth setup-git --hostname github.com` — Passed;
-- `gh api repos/kartavy4/school-crm` подтвердил `can_push: true` и `default_branch: main`;
-- `git fetch origin main` — Passed;
-- `git rev-list --left-right --count HEAD...origin/main` = `0 0`: удалённый и локальный `main`
-  совпадают на `cd33138`.
+- LOCAL commit `ce604cf69d9dae68f2a6f6480bf65a9fb9f10b9d`
+  (`chore: configure OpenCode roles and automate verified local delivery`) — 11 согласованных
+  MD/OpenCode-конфигурационных файлов; код, миграции, тесты и зависимости не менялись;
+- `git push origin main` — Passed: `cd33138..ce604cf main->main` (обычный fast-forward, без
+  force-push и без перезаписи удалённых изменений);
+- `git ls-remote origin refs/heads/main` — подтверждён полный SHA
+  `ce604cf69d9dae68f2a6f6480bf65a9fb9f10b9d`;
+- независимая проверка `gh api repos/kartavy4/school-crm/commits/main` — тот же SHA и то же
+  сообщение коммита (двойная верификация).
 
-Ранее зафиксированные неуспешные попытки (исторически, **resolved**): `git ls-remote` по HTTPS —
-`unable to get password from user`; SSH с проверенным host key (сверка с `api.github.com/meta`) —
-`Permission denied (publickey)`; GitHub connector/MCP-ресурсы в сессии были недоступны.
+История авторизации (14.11.2026, **устранена**): прежние неуспешные попытки — `git ls-remote`
+по HTTPS `unable to get password from user`, SSH с проверенным host key
+`Permission denied (publickey)`, недоступность GitHub connector/MCP; затем успешный web-flow
+GitHub CLI, `gh auth setup-git --hostname github.com` — Passed, `gh api repos/kartavy4/school-crm`
+подтвердил `can_push: true` и `default_branch: main`, `git fetch origin main` — Passed,
+`git rev-list --left-right --count HEAD...origin/main` = `0 0` до push. Эти записи сохранены
+как историческая последовательность; текущий статус — **published**.
 
-Публикация текущей доставки **ещё не выполнена**: локальный commit не создан, push не
-выполнялся. Его делает архитектор после фиксации проверенных документов, после чего выполняется
-обычный push в `https://github.com/kartavy4/school-crm`, ветка `main`. До фактической проверки
-remote публикация не объявляется успешной; фактический SHA появится в этом разделе после push.
-Коды device flow, токены и реквизиты в репозиторий не попадают и здесь не приводятся.
+### Намеренное локальное изменение `opencode.jsonc`
+
+Во время сессии в `opencode.jsonc` появилось локальное разрешение global allow-all. Владелец был
+явно опрошен и выбрал **сохранить локально, но не публиковать**. Координатор частично застейджил
+исходный конфиг без раздела `permissions`, поэтому commit `ce604cf` allow-all **не содержит**.
+Рабочее дерево `opencode.jsonc` остаётся изменённым намеренно — это единственный ожидаемый
+dirty-файл. Его следует сохранять локально: не включать в коммиты и не менять без отдельного
+согласования. Решение принято владельцем явно и выполнено координатором.
 
 ### Ограничения
 
@@ -2617,7 +2629,10 @@ remote публикация не объявляется успешной; фак
 - Полное восстановление backup не проверялось (`pg_restore --list` не равно restore).
 - Production HTTPS/сертификаты/firewall/школьная сеть, репрезентативная нагрузка и работа с
   реальными данными не проверялись.
-- Код приложения, тесты, зависимости и конфигурация не менялись. AGENTS.md, `.opencode/agents/*`
-  и `opencode.jsonc` изменены основным агентом по прямому поручению владельца — это отдельное
-  разрешённое изменение рабочего процесса, не часть Stage 5.2. REQUIREMENTS.md и ARCHITECTURE.md
-  не менялись.
+- Код приложения, тесты, зависимости и конфигурация не менялись. `AGENTS.md`,
+  `.opencode/agents/*` и `opencode.jsonc` изменены основным агентом по прямому поручению
+  владельца — это отдельное разрешённое изменение рабочего процесса, не часть Stage 5.2.
+  REQUIREMENTS.md и ARCHITECTURE.md не менялись.
+- `opencode.jsonc` в рабочем дереве остаётся изменённым намеренно: локальный global allow-all
+  сохранён по прямому решению владельца и исключён из Git (см. подраздел выше). Это единственный
+  ожидаемый dirty-файл; код приложения, миграции и деплой от него не зависят.

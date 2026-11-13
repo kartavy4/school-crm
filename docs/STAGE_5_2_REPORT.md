@@ -1,17 +1,17 @@
 # Stage 5.2 — Task Execution & Overdue Tracking
 
-> **Актуальный статус (14.11.2026): Verified / Delivered to Local Development (manual check
-> optional).**
+> **Актуальный статус (14.11.2026): Completed — automated verification, review, local delivery
+> and publication passed; manual check optional.**
 > Независимый review изменений этапа (`57c9e3f..cd33138`) выполнен: блокирующих дефектов не
 > обнаружено, новых функциональных code fixes не потребовалось. Новая автоматизированная
 > проверка завершена: 292 unit, 231 PostgreSQL integration, 383 frontend — 0 failed / 0 skipped;
 > первый полный frontend-прогон (380 passed / 3 таймаута) сохранён как неуспешный.
 > Доставка в основной localhost:8080 выполнена по постоянному разрешению AGENTS.md §16.1
-> (backup, успешный no-op миграции, сохранность данных, health/HTTP/assets). GitHub-авторизация
-> готова, `origin/main` совпадает с локальным `main` на `cd33138`; публикация текущей доставки
-> ещё не выполнена. Ручная проверка владельцем не выполнялась и по §16.1 не требуется.
-> Stage 5.3 не начат и не разрешён.
-> Подробности review — [docs/STAGE_5_2_REVIEW.md](STAGE_5_2_REVIEW.md), доставка —
+> (backup, успешный no-op миграции, сохранность данных, health/HTTP/assets), публикация в
+> `main` выполнена — delivery commit `ce604cf69d9dae68f2a6f6480bf65a9fb9f10b9d`.
+> Ручная проверка владельцем не выполнялась и по §16.1 не требуется. Завершена итерация 5.2;
+> Stage 5 целиком не завершён, 5.3 не начат и не разрешён.
+> Подробности review — [docs/STAGE_5_2_REVIEW.md](STAGE_5_2_REVIEW.md), доставка и публикация —
 > PROJECT_STATE §33.
 
 > **Последующее изменение правила (14.11.2026).** Владелец изменил рабочий процесс: ручная
