@@ -1,4 +1,4 @@
-# SchoolCRM — Codex Agent Instructions
+# SchoolCRM — Agent Instructions
 
 ## 1. Project Overview
 
@@ -463,13 +463,49 @@ Prohibited without explicit permission:
 - Rewriting published history.
 - Discarding uncommitted user changes.
 
-Do not perform `git push` without explicit authorization.
+Do not perform `git push` without explicit authorization. The standing authorization in section 16.1
+applies to the approved local Development delivery workflow.
 
 Prefer small, logically coherent changes.
 
 When an iteration is complete, propose a descriptive commit message.
 
 Create commits only after the user explicitly authorizes the commit or has given a standing instruction to do so.
+
+### 16.1. Standing authorization — verified local delivery (14.11.2026)
+
+The project owner has authorized the following workflow for each explicitly requested iteration,
+including review-only/documentation iterations. Do not wait for a separate manual acceptance,
+commit, push, or local deployment approval when all applicable gates below are satisfied:
+
+1. Implementation stays within the owner's requested scope; unrelated user changes are preserved.
+2. Applicable builds and automated tests have actually passed for the delivered source. Investigate
+   failed runs and record them honestly; never hide failures, skipped required tests, or blockers.
+3. The architect has reviewed the actual changes and there are no unresolved blocking findings.
+4. Update documentation, then deliver the verified version to the main **localhost Development**
+   environment at `http://localhost:8080`. Before database migration, inspect pending migrations,
+   create a protected PostgreSQL backup outside Git, and verify that its archive is readable.
+   Apply reviewed, non-destructive pending migrations with the explicit `--migrate-database`
+   command, not on every application startup. If none are pending, report a successful no-op;
+   do not create an unnecessary migration. Preserve existing data, volumes, users and keys.
+5. Rebuild/update only the necessary API/web services without deleting database volumes. Verify
+   health checks, HTTP smoke and current frontend assets on port 8080. On failure, stop and report
+   the problem; do not continue publication while claiming a successful delivery.
+6. Create focused commits containing only the approved source/configuration/documentation and
+   publish normally to **https://github.com/kartavy4/school-crm**, branch **main**. Verify the remote
+   target and published commit. Never force-push, overwrite remote changes, publish secrets, or
+   replace missing authentication with insecure credential handling. Report an authentication or
+   remote-divergence blocker instead of claiming publication succeeded.
+
+Manual browser checking by the owner is **optional**, available immediately on localhost:8080,
+and is not a prerequisite for local delivery, publication or completion under these gates.
+Offer a short optional checklist, but do not keep the next action at "waiting for owner acceptance".
+Do not claim that optional manual checking was performed when it was not.
+
+This authorization does NOT allow starting the next roadmap stage, extending product scope,
+changing architecture or permanent instructions without approval, destructive/data-losing migrations,
+database resets, real-data use, LAN exposure, Production deployment, force pushes, or discarding user work.
+The architect coordinates delivery; the developer subagent follows its assigned permissions.
 
 Do not commit:
 
@@ -586,6 +622,12 @@ Update:
 
 Update other documentation only when approved changes require it.
 
+### Step 5.1 — Deliver the verified iteration
+
+Follow section 16.1: protected backup and explicit migration when applicable, update localhost:8080,
+verify the deployed application, then commit and publish the approved changes. Manual checking by
+the owner is optional. Record actual delivery results and any blockers separately from code review.
+
 ### Step 6 — Report
 
 Provide:
@@ -594,8 +636,8 @@ Provide:
 2. Files created or modified.
 3. Tests executed and results.
 4. Remaining issues.
-5. Manual verification steps.
-6. Suggested commit message.
+5. Optional manual verification steps.
+6. Commit and publication result (or the blocker and suggested commit message).
 7. Proposed next action.
 
 Stop after completing the approved scope.
@@ -662,7 +704,11 @@ A feature may be described as complete only when:
 - Relevant automated tests pass.
 - Applicable authorization rules are verified.
 - Known limitations are documented.
-- The project owner has accepted the result.
+- Actual changes have passed the architect's review without unresolved blocking findings.
+- Local delivery and publication follow section 16.1; any uncompleted delivery step is reported explicitly.
+
+The owner has made manual acceptance optional under section 16.1. Do not require it to complete an
+approved iteration, and do not describe automated completion as a manual acceptance that never occurred.
 
 If verification is incomplete, report the feature as implemented but not fully verified.
 
