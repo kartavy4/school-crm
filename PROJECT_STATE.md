@@ -2733,3 +2733,84 @@ fast-forward `git push origin main` прошёл: `cfd6fc2..1fcdb4d main -> main
 Ручная проверка владельцем optional, не выполнялась; browser business-сценарии не выполнялись.
 Production/LAN/TLS/firewall, реальные данные, репрезентативная нагрузка и полный restore backup
 не проверены. Старые неуспешные прогоны не скрываются. Stage 6 не разрешён и не начинается.
+
+## 36. Разделение труда MiniMax-first — 14.11.2026
+
+**Документационная workflow-итерация. Не Stage 6, бизнес-код не менялся.**
+Задача владельца: сократить расход OpenAI за счёт передачи MiniMax большей рутины, включая
+commit/push/deploy, и закрепить это в документации. По прямому разрешению владельца **архитектор**
+изменил AGENTS.md (новая §2.1 «MiniMax-first execution and OpenAI budget» и уточнение §16.1) и
+оба профиля OpenCode; эти правки в задачу разработчика не входили и им не редактировались.
+Разработчик (прямой MiniMax) согласовал с новой политикой документацию: `docs/OPENCODE_WORKFLOW.md`,
+`README.md`, `PROJECT_STATE.md`, `NEXT_STEPS.md`.
+
+### Что закреплено
+
+- Основной объём исполнения по умолчанию у прямого MiniMax-разработчика: исследование
+  репозитория, диагностика логов, реализация, тесты, документация, а после явного разрешения
+  архитектора на проверенный actual source — точечный Git commit/push и типовая локальная
+  доставка на localhost:8080 (backup, явная миграция или успешный no-op, health/HTTP/assets).
+- За архитектором: scope, архитектурные решения, независимый review **actual diff**, разрешение
+  доставки с точным allowlist и точечная проверка доказательств. Рутинные полные прогоны без
+  изменения исходников не дублируются; одно bounded end-to-end задание, переиспользование сессии
+  разработчика, замечания одним пакетом, короткий evidence-report вместо полных логов.
+- Тесты, security и gates §16.1 **не ослаблены**. Разработчик не одобряет собственные изменения за
+  архитектора; запрещены force push, destructive-операции, реальные данные, LAN/Production и старт
+  следующего этапа. Оценки экономии токенов не заявлены: usage не измерялся.
+
+### Фактические проверки (14.11.2026, статические)
+
+- `git diff --check` по всему рабочему дереву — **PASSED**, whitespace-ошибок нет.
+- Ruby `YAML.safe_load` frontmatter обоих профилей — **PASSED**: `schoolcrm-architect`
+  (`mode: primary`) — `shell * => allow`, `subagent * => deny`, `subagent schoolcrm-developer =>
+  allow`, `edit * => deny` с оговорёнными исключениями на AGENTS.md, `.opencode/agents/*.md`,
+  `opencode.jsonc`; `schoolcrm-developer` (`mode: subagent`) — `model:
+  minimax/MiniMax-M3.1-Flash` (прямая MiniMax-модель **не изменена**), `shell * => allow`,
+  `subagent * => deny`, `edit` для AGENTS.md/REQUIREMENTS.md/ARCHITECTURE.md/`opencode.json*`/
+  `.opencode/**` — `deny`. Форма frontmatter не менялась, ключи `description`/`mode`/`model`/
+  `permissions` прежние.
+- `git status`/`git diff --stat`: изменены только AGENTS.md, два профиля OpenCode, локальный
+  пользовательский `opencode.jsonc` (его содержимое не читалось, не менялось и не публикуется) и
+  четыре документационных файла этой итерации. Код приложения, backend, frontend, зависимости и
+  схема БД не менялись.
+- Наборы тестов **не перезапускались**: 309 unit / 264 PostgreSQL integration / 419 frontend —
+  это исторические результаты §35, а не новые прогоны; они не выдаются за выполненные сейчас.
+
+### Доставка по AGENTS §16.1 — выполнена (14.11.2026)
+
+Доставку этой workflow-only итерации выполнил прямой MiniMax-разработчик после одобрения
+архитектора — по новой политике AGENTS §2.1.
+
+- Архитектор просмотрел actual diff всех семи файлов; блокирующих замечаний нет. Согласованный
+  allowlist: `AGENTS.md`, `.opencode/agents/schoolcrm-architect.md`,
+  `.opencode/agents/schoolcrm-developer.md`, `docs/OPENCODE_WORKFLOW.md`, `README.md`,
+  `PROJECT_STATE.md`, `NEXT_STEPS.md`. Локальный `opencode.jsonc` остался вне коммита и публикации.
+- **Защищённый backup основной БД вне Git:**
+  `~/.local/share/schoolcrm/backups/20261114-120104-before-workflow-docs-delivery-qv02jq9r/schoolcrm.dump`
+  (354995 байт, каталог 0700 / файл 0600). `pg_restore --list` прочитал архив и подтвердил записи
+  TABLE DATA; полное восстановление этого backup не выполнялось.
+- **Миграции:** 11 применённых ID совпали с исходными файлами миграций (последний —
+  `20261114055509_TaskCommentsAndHistory`). Штатный `--migrate-database` выполнен дважды: обе
+  попытки — успешный no-op, список применённых миграций не изменился. Лишняя миграция не
+  создавалась и не применялась.
+- **Сохранность данных:** снимок 18 таблиц (включая `TaskComments` и `TaskHistoryEntries`),
+  значений `xmin` и sequence `TicketNumbers` до и после доставки совпал побайтно. Контейнеры
+  PostgreSQL и web не пересоздавались, mounts и Data Protection key ring не изменились. API был
+  остановлен только на время согласованного backup и затем запущен **тот же** контейнер, без
+  пересборки и без recreate. Исходники приложения побайтно не менялись, поэтому app build и
+  полные наборы тестов не перезапускались.
+- **Health/HTTP/assets:** все три сервиса healthy; `node scripts/smoke.mjs` на 8080 — все
+  проверки PASS (live/ready, OpenAPI, анонимные endpoints и CSRF-отказ, 404/405, SPA fallback);
+  отдаваемые HTML/JS/CSS побайтно совпали с текущей `frontend/dist`.
+- **Git:** точечный `git add` строго по allowlist, `git diff --cached --check` и проверка списка
+  staged-файлов, локальный commit и обычный fast-forward push в
+  `https://github.com/kartavy4/school-crm:main`; remote подтверждён `git ls-remote`. Полный SHA
+  приведён в финальном отчёте итерации — в документ он намеренно не вносится.
+
+### Ограничения
+
+- Выбор основного профиля в интерфейсе, фактическое отсутствие диалогов подтверждения и hot
+  reload профилей наблюдением не подтверждены (CLI `opencode` недоступен в PATH shell-среды) —
+  см. §34 и `docs/OPENCODE_WORKFLOW.md`.
+- Разделение OpenAI/MiniMax по контексту не измерялось: числовые обещания экономии не даются.
+- Stage 6 не разрешён и не начинается; ROADMAP, REQUIREMENTS и ARCHITECTURE не менялись.

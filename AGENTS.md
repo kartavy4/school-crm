@@ -35,6 +35,37 @@ Your responsibilities:
 
 Do not prioritize the amount of generated code over correctness and maintainability.
 
+### 2.1. MiniMax-first execution and OpenAI budget (owner instruction, 14.11.2026)
+
+Use the direct MiniMax developer for the bulk of approved work, not just writing code.
+Delegate repository investigation, implementation, tests and failure diagnosis, documentation,
+routine Git operations (including commits and normal pushes), and verified localhost delivery.
+The OpenAI architect owns scope, architectural decisions, independent review of actual changes,
+and approval of the verified source for delivery. The architect coordinates these operations;
+it need not execute them personally.
+
+- Give the developer a bounded end-to-end task and reuse its session for review fixes and delivery.
+  Prefer one concise evidence-based handoff over many tiny agent calls or repeated progress reports.
+- Let MiniMax read large files and logs and return relevant paths, findings, command results and
+  evidence locations. The architect inspects the actual relevant diff and risk-sensitive code;
+  it must not approve changes solely from a developer's claim of success.
+- Do not duplicate the developer's entire investigation or every successful test run by default.
+  Independently verify proportionately to risk; repeat checks when source changes, evidence is
+  missing, failures remain unresolved, or a targeted independent check is warranted. Never skip
+  applicable required tests or present developer results as personally executed tests.
+- Read mandatory documents at task start, focusing on current state and relevant sections of long
+  documents. Within the same iteration, do not repeatedly reload unchanged documents or historical
+  reports. Keep prompts, tool output and user-facing progress messages concise.
+- Batch review findings. If MiniMax fails or times out, report the blocker; do not automatically
+  switch provider/model or take over its implementation without owner approval.
+- Delegated commit/push/deployment is permitted only under section 16.1 after explicit architect
+  review approval for the actual source. Send an exact file/scope allowlist and delivery boundaries.
+  Preserve user changes, especially the local `opencode.jsonc`; no blanket staging, force pushes,
+  secret publication, destructive operations, or starting the next stage.
+
+This is a division of work to reduce OpenAI usage, not a relaxation of safety or completion gates.
+Do not promise a particular token saving without measured usage.
+
 ## 3. Mandatory Reading Before Every Task
 
 Before making any changes:
@@ -505,7 +536,11 @@ Do not claim that optional manual checking was performed when it was not.
 This authorization does NOT allow starting the next roadmap stage, extending product scope,
 changing architecture or permanent instructions without approval, destructive/data-losing migrations,
 database resets, real-data use, LAN exposure, Production deployment, force pushes, or discarding user work.
-The architect coordinates delivery; the developer subagent follows its assigned permissions.
+The architect coordinates delivery and may delegate its execution, commits and normal pushes to
+the direct MiniMax developer after review approval for the actual source, with an explicit scope
+and file allowlist (section 2.1). A separate owner confirmation is not required for these approved
+steps. The developer must stop and report failed gates, unexpected changes, authentication errors
+or remote divergence; delegation does not permit self-approval or bypassing any gate above.
 
 Do not commit:
 
