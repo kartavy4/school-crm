@@ -16,7 +16,7 @@ SchoolCRM — локальная система для IT-заявок, учёт
 **Stage 4.1:** Completed / Accepted — независимый Code Review и окончательная приёмка подтверждены владельцем в задании4.2.
 **Stage 4.2:** Completed / Accepted — review и приёмка подтверждены владельцем в задании 4.3; commit `ac603cb`.
 **Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании4.4; commit `abfa666`.
-**Текущий этап:** Stage 5.3 — контроль руководителя, отмена, комментарии и история: Verified / Review Passed / Locally Delivered / Pending publication (14.11.2026).
+**Текущий этап:** Stage 5.3 — контроль руководителя, отмена, комментарии и история: Completed — verified, reviewed, locally delivered and published; manual check optional (14.11.2026).
 
 ## Реализовано
 
@@ -49,8 +49,8 @@ SchoolCRM — локальная система для IT-заявок, учёт
 IT-заявки, комментарии, история и вложения реализованы на этапах 4.1–4.4. Review 5.1 и 5.2 пройден
 ранее. Stage 5.3 реализован MiniMax и независимо проверен: **309 unit / 264 PostgreSQL integration /
 419 frontend tests**, все passed без пропусков; HTTP suites 5.1–5.3 и общий smoke прошли.
-Review без блокирующих замечаний и доставка на localhost завершены по AGENTS §16.1, публикация
-подготавливается. [Отчёт](docs/STAGE_5_3_REPORT.md) и [проверки](docs/STAGE_5_3_REVIEW.md).
+Review без блокирующих замечаний, доставка на localhost и публикация в `main` завершены по
+AGENTS §16.1, feature commit `1fcdb4d`. [Отчёт](docs/STAGE_5_3_REPORT.md) и [проверки](docs/STAGE_5_3_REVIEW.md).
 Ручная проверка владельцем необязательна и не выполнялась. Stage 6 не разрешён.
 
 **[Поручения на localhost:8080](http://localhost:8080/tasks) работают на Stage 5.3.** API и Caddy
@@ -159,7 +159,7 @@ node scripts/smoke.mjs
 следующий этап ROADMAP, расширение требований и архитектуры, destructive-операции, сброс БД,
 реальные данные, LAN/Production-развёртывание, force push и публикацию секретов.
 
-Фактическое состояние на 14.11.2026: доставка в основной Development выполнена, публикация в
+Исторический результат доставки 5.2 от 14.11.2026 (до задания 5.3): основной Development обновлён, публикация в
 `main` выполнена — delivery commit `ce604cf69d9dae68f2a6f6480bf65a9fb9f10b9d`
 (`chore: configure OpenCode roles and automate verified local delivery`), обычный fast-forward
 push `cd33138..ce604cf main->main`, remote подтверждён `git ls-remote` и независимым
@@ -1638,7 +1638,7 @@ node scripts/smoke-work-task-execution.mjs
 
 ## Контроль руководителя — Stage 5.3
 
-Реализация в рабочем дереве добавляет изменение приоритета, календарного срока и исполнителя
+Stage 5.3 добавляет изменение приоритета, календарного срока и исполнителя
 создавшим поручение Manager, отмену активного поручения, комментарии и типизированную историю.
 Назначенный Admin не получает manager-права. Комментарии и история видимы автору-Manager и
 текущему назначенному Admin; после переназначения прежний исполнитель теряет доступ.

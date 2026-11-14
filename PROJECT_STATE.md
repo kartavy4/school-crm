@@ -2,10 +2,10 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 5.3 — контроль руководителя, отмена, комментарии и история: Verified / Review Passed / Locally Delivered / Pending publication (14.11.2026)
+**Текущий этап:** Stage 5.3 — контроль руководителя, отмена, комментарии и история: Completed — verified, reviewed, delivered and published; manual check optional (14.11.2026)
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 14.11.2026 (AGENTS §16.1: доставка 5.3 выполнена, публикация подготавливается; ручная проверка необязательна)
+**Дата:** 14.11.2026 (AGENTS §16.1: доставка и публикация 5.3 выполнены; ручная проверка необязательна)
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -29,11 +29,11 @@
 Владелец подтвердил статический review 5.1 без блокирующих замечаний и разрешил 5.2.
 Независимый review 5.2 пройден 14.11.2026 без блокирующих замечаний (§32); доставка в основной
 Development и публикация в `main` выполнены по постоянному разрешению §16.1 (§33). Ручная проверка
-владельцем не обязательна и не выполнялась. Stage 5 целиком не завершён. **Stage 5.3 разрешён
-новым заданием владельца, реализован и доставлен локально; публикация ещё не выполнялась.**
+владельцем не обязательна и не выполнялась. **Stage 5.3 разрешён новым заданием владельца,
+реализован, проверен, доставлен и опубликован commit `1fcdb4d`; Stage 5 завершён.**
 Первичные дефекты устранены, независимый review пройден; 309 unit / 264 PostgreSQL integration /
 419 frontend tests и disposable HTTP suites прошли без пропусков. Ошибки первых прогонов и таймауты
-MiniMax сохранены в [docs/STAGE_5_3_REVIEW.md](docs/STAGE_5_3_REVIEW.md), там же remaining delivery gates.
+MiniMax сохранены в [docs/STAGE_5_3_REVIEW.md](docs/STAGE_5_3_REVIEW.md), доставка и публикация — §35.
 Основной localhost и БД обновлены до 5.3 с проверкой сохранности данных; следующая Stage 6 не разрешена.
 
 ## 1. Область и история
@@ -2671,7 +2671,7 @@ PASSED, `git diff` подтвердил неизменность кода, ко�
 
 ## 35. Stage 5.3 — контроль руководителя, комментарии и история, 14.11.2026
 
-**Verified / Independent Review Passed / Locally Delivered / Pending publication.**
+**Completed — Verified / Independent Review Passed / Locally Delivered / Published.**
 Владелец разрешил следующий этап после 5.2. Реализация выполнена прямым MiniMax-разработчиком,
 основной агент независимо проверил actual diff, вернул замечания и проверил исправления.
 Технические контракты — [docs/STAGE_5_3_REPORT.md](docs/STAGE_5_3_REPORT.md), полный review,
@@ -2721,7 +2721,11 @@ PASSED, `git diff` подтвердил неизменность кода, ко�
 
 Исходный main — `cfd6fc2ca614836b75b140fe37d2d104f97d062c`. Remote проверен:
 `https://github.com/kartavy4/school-crm.git`, main без divergence перед публикацией.
-Commit/push 5.3 ещё не выполнены; следующий шаг — focused commit и обычный push по AGENTS §16.1.
+Реализация опубликована commit **`1fcdb4dbda4d553758fa1e25b0e838c60e50f13e`**
+(`feat: add manager task control, comments and history`, 48 согласованных файлов). Обычный
+fast-forward `git push origin main` прошёл: `cfd6fc2..1fcdb4d main -> main`. `git ls-remote`
+и независимый `gh api repos/kartavy4/school-crm/commits/main` подтвердили тот же полный SHA.
+Последующее документальное уточнение результата не меняет проверенный runtime-код.
 Локальный `opencode.jsonc` сохранён побайтно и исключается из публикации. Runtime/build/test
 исходники сверены с manifest 288 файлов; постоянные инструкции, требования, архитектура и
 зависимости не менялись.

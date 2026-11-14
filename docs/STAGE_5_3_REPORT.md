@@ -1,7 +1,7 @@
 # Stage 5.3 — Контроль руководителя, комментарии и история поручения
 
-**14.11.2026 · Статус: Verified / Independent Review Passed / Locally Delivered / Pending publication.**
-Изменения ещё не опубликованы; основной `http://localhost:8080` уже обновлён до 5.3 с backup,
+**14.11.2026 · Статус: Completed — Verified / Independent Review Passed / Locally Delivered / Published.**
+Реализация опубликована commit `1fcdb4dbda4d553758fa1e25b0e838c60e50f13e`; основной `http://localhost:8080` обновлён до 5.3 с backup,
 явной миграцией и проверкой сохранности данных. Схема — 11 миграций.
 
 Этот документ описывает **технические контракты и правила** итерации 5.3 по фактическому коду
@@ -10,8 +10,9 @@ backend и frontend. Точные результаты проверок и ст�
 устарел раньше review. Область — **только Stage 5.3**: контроль руководителя, отмена поручения,
 комментарии и история выполнения. Stage 6 (Dashboard & Audit) в итерацию не входит и не начат.
 
-Исходный commit — `cfd6fc2ca614836b75b140fe37d2d104f97d062c`; все изменения 5.3 лежат в рабочем
-дереве `main` поверх него, чужие пользовательские изменения сохранены.
+Исходный commit — `cfd6fc2ca614836b75b140fe37d2d104f97d062c`; реализация 5.3 опубликована
+в `main` поверх него, чужие пользовательские изменения сохранены. Локальный `opencode.jsonc`
+не включён в коммит. Последующее уточнение delivery report не меняет runtime-код.
 
 ## 1. Пять новых операций
 
@@ -211,6 +212,7 @@ sequence). В существующих integration-тестах обновлен
 
 **Frontend — `frontend/src/features/tasks/`**: `api/errors.ts`, `api/workTasks.ts`,
 `api/workTasks.test.ts`, `types.ts`, `hooks/useWorkTasks.ts`, `components/WorkTaskDetails.tsx`,
+`components/TaskLookupPicker.tsx`,
 `components/WorkTaskManagementPanel.tsx` (новый), `components/WorkTaskComments.tsx` (новый),
 `components/WorkTaskHistory.tsx` (новый), `components/WorkTaskManagement.test.tsx` (новый).
 
@@ -237,7 +239,8 @@ sequence). В существующих integration-тестах обновлен
   на localhost:18083 с вымышленными данными; временный проект удалён. Safety-проверки и
   `node --check` также прошли; известные тестовые пароли в логах API не обнаружены.
 - Основной 8080 обновлён до 5.3: 11 миграций, проверенный backup, repeat no-op, старые
-  данные/xmin/sequence/volumes/keys сохранены, health/HTTP/assets passed. Публикация ещё не выполнена.
+  данные/xmin/sequence/volumes/keys сохранены, health/HTTP/assets passed. Публикация `1fcdb4d`
+  подтверждена `git ls-remote` и GitHub API; обычный fast-forward, без force push.
 - Browser-инструменты подключены, но фактическая проверка в браузере **не выполнялась**.
 - Ручная проверка владельцем не выполнялась и не является gate (AGENTS §16.1).
 
@@ -246,7 +249,8 @@ sequence). В существующих integration-тестах обновлен
 Независимый review пройден без блокирующих замечаний; полные suites и disposable HTTP прошли.
 Доставка по AGENTS §16.1 выполнена: защищённый backup с проверкой архива, явная безопасная
 миграция/repeat, обновление API/web на 8080, health/HTTP/assets и сохранность данных/volumes/keys.
-Факты — PROJECT_STATE §35. Остались focused commit и обычный push в `main` без нового разрешения.
+Факты — PROJECT_STATE §35. Focused commit и обычный push в `main` выполнены и подтверждены:
+`1fcdb4dbda4d553758fa1e25b0e838c60e50f13e`. Stage 5 завершён; Stage 6 автоматически не начинается.
 
 Stage 6 начинается только по отдельному заданию владельца.
 

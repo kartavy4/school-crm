@@ -1,11 +1,12 @@
 # Stage 5.3 — независимый review и проверка
 
-**14.11.2026 · Independent Review Passed / Verified / Locally Delivered / Pending publication.**
+**14.11.2026 · Completed — Independent Review Passed / Verified / Locally Delivered / Published.**
 
 Итоговый просмотр актуального diff и финальные проверки пройдены: **309 unit + 264 PostgreSQL
 integration + 419 frontend tests**, без падений и пропусков. Блокирующие замечания устранены.
-Доставка по AGENTS §16.1 прошла с backup/migration/preservation/health/HTTP/assets; публикация
-ещё не выполнена. Начальные замечания и неуспешные прогоны ниже сохранены как история.
+Доставка по AGENTS §16.1 прошла с backup/migration/preservation/health/HTTP/assets; реализация
+опубликована commit `1fcdb4dbda4d553758fa1e25b0e838c60e50f13e`. Начальные замечания и неуспешные
+прогоны ниже сохранены как история. Ручная проверка optional, не выполнялась.
 
 Владелец разрешил следующую итерацию после 5.2: контроль руководителя, отмена поручения,
 комментарии и история. Разработчик — прямой `minimax/MiniMax-M3.1-Flash`, основной агент —
@@ -79,7 +80,7 @@ integration + 419 frontend tests**, без падений и пропусков.
 | PostgreSQL harness разработчика, прогон 3 | 309 unit passed; **263 integration passed / 1 failed / 0 skipped**, всего 264; ещё не успешный полный прогон |
 | Финальный независимый PostgreSQL harness / HTTP suites | **309 unit + 264 integration passed**; четыре HTTP suites Passed, без обращения к основной БД |
 | Миграция основной БД / доставка | Passed: 10→11 migrations, repeat no-op, old data/xmin/sequence/keys/volumes preserved; health/HTTP/assets passed |
-| Commit / push 5.3 | Ещё не выполнялись |
+| Commit / push 5.3 | **Passed:** `1fcdb4d`, fast-forward `cfd6fc2..1fcdb4d main -> main`; полный SHA подтверждён Git и GitHub API |
 
 Успешные наборы 5.2 (292 unit / 231 PostgreSQL integration / 383 frontend) — исторические результаты,
 а не проверка новой реализации. Первый неуспешный build нельзя выдавать за успешный.
@@ -188,7 +189,7 @@ EF сворачивает Admin-ветку, поэтому WHERE содержи�
   order, гонки обеих очередностей, rollback и аддитивная миграция проверены; runtime-код
   независимо просмотрен. **Неустранённых блокирующих findings нет.**
 
-## Доставка 5.3 и оставшаяся публикация
+## Доставка и публикация 5.3 — выполнены
 
 Доставка завершена. Backup 0700/0600 и его читаемость проверены, применена одна аддитивная
 миграция, повтор — no-op; 15 старых таблиц, прежние migration rows, xmin/sequence, database
@@ -196,8 +197,11 @@ container/mounts и key ring сохранены. API/web healthy на текущ
 новые API contracts и точное совпадение HTML/JS/CSS с dist прошли. Полные данные — PROJECT_STATE §35;
 evidence вне Git: `~/.local/share/schoolcrm/backups/20261114-114450-before-stage53-c1wzxi1r/delivery.json`.
 
-Осталось: focused commit и обычный push в проверенный
-`https://github.com/kartavy4/school-crm.git`, ветка `main`. Не включать локальный `opencode.jsonc`.
+Focused commit **`1fcdb4dbda4d553758fa1e25b0e838c60e50f13e`** и обычный push в проверенный
+`https://github.com/kartavy4/school-crm.git`, ветка `main`, выполнены. `git ls-remote` и
+`gh api repos/kartavy4/school-crm/commits/main` подтвердили тот же SHA. В коммите 48 согласованных
+файлов, локальный `opencode.jsonc` исключён и сохранён побайтно. Последующий documentation-only
+commit записывает фактическое завершение, без изменения проверенного runtime-кода.
 
 Ручная проверка владельцем необязательна и не является gate. Она не выполнялась. Browser tools
 появились позднее в сессии, но в этом этапе ещё не использовались. Production/LAN/TLS, реальные
