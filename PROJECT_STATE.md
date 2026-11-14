@@ -2,10 +2,10 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 5.2 — Task Execution & Overdue Tracking: Completed — automated verification, review, local delivery and publication passed; manual check optional (14.11.2026)
+**Текущий этап:** Stage 5.3 — контроль руководителя, отмена, комментарии и история: Verified / Review Passed / Locally Delivered / Pending publication (14.11.2026)
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 14.11.2026 (постоянное разрешение AGENTS §16.1; доставка в Development и публикация в `main` выполнены, ручная проверка владельцем необязательна)
+**Дата:** 14.11.2026 (AGENTS §16.1: доставка 5.3 выполнена, публикация подготавливается; ручная проверка необязательна)
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -24,13 +24,17 @@
 
 **Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании 4.4. Commit `abfa666` проверен на локальном и удалённом main.
 
-**Основной Development:** Stage 5.2 доступен на [localhost:8080/tasks](http://localhost:8080/tasks).
-Обновлены API и Caddy; схема осталась на 10 миграциях. Проверки развёртывания — §30 и §33.
+**Основной Development:** Stage 5.3 доступен на [localhost:8080/tasks](http://localhost:8080/tasks).
+Обновлены API и Caddy; схема — 11 миграций. Проверки развёртывания 5.3 — §35; §30 и §33 — история 5.2.
 Владелец подтвердил статический review 5.1 без блокирующих замечаний и разрешил 5.2.
 Независимый review 5.2 пройден 14.11.2026 без блокирующих замечаний (§32); доставка в основной
 Development и публикация в `main` выполнены по постоянному разрешению §16.1 (§33). Ручная проверка
-владельцем не обязательна и не выполнялась. Stage 5 целиком не завершён; Stage 5.3 не начат и не
-разрешён.
+владельцем не обязательна и не выполнялась. Stage 5 целиком не завершён. **Stage 5.3 разрешён
+новым заданием владельца, реализован и доставлен локально; публикация ещё не выполнялась.**
+Первичные дефекты устранены, независимый review пройден; 309 unit / 264 PostgreSQL integration /
+419 frontend tests и disposable HTTP suites прошли без пропусков. Ошибки первых прогонов и таймауты
+MiniMax сохранены в [docs/STAGE_5_3_REVIEW.md](docs/STAGE_5_3_REVIEW.md), там же remaining delivery gates.
+Основной localhost и БД обновлены до 5.3 с проверкой сохранности данных; следующая Stage 6 не разрешена.
 
 ## 1. Область и история
 
@@ -2664,3 +2668,64 @@ PASSED, `git diff` подтвердил неизменность кода, ко�
 Локальный `opencode.jsonc` с global allow-all оставлен без изменений по решению владельца и в Git
 не публикуется. Уточнения — [docs/OPENCODE_WORKFLOW.md](docs/OPENCODE_WORKFLOW.md). Commit/push и
 доставку выполняет архитектор по AGENTS.md §16.1; Stage 5.3 не начат и не разрешён.
+
+## 35. Stage 5.3 — контроль руководителя, комментарии и история, 14.11.2026
+
+**Verified / Independent Review Passed / Locally Delivered / Pending publication.**
+Владелец разрешил следующий этап после 5.2. Реализация выполнена прямым MiniMax-разработчиком,
+основной агент независимо проверил actual diff, вернул замечания и проверил исправления.
+Технические контракты — [docs/STAGE_5_3_REPORT.md](docs/STAGE_5_3_REPORT.md), полный review,
+первые failed runs и таймауты делегирования — [docs/STAGE_5_3_REVIEW.md](docs/STAGE_5_3_REVIEW.md).
+
+### Реализация и проверка
+
+- Создавший Manager управляет приоритетом/календарным сроком/назначением активного Admin и
+  отменяет активное поручение. Completed не отменяется и не переоткрывается; неизменённый
+  неактивный исполнитель не мешает правке остальных полей. Версия обязательна, no-op не пишет.
+- Creator-Manager и текущий assigned-Admin читают/добавляют append-only комментарии и читают
+  историю; после переназначения прежний исполнитель теряет доступ. Комментарий не меняет parent
+  xmin/UpdatedAt. История типизирована, атомарна, одно событие на изменённое поле, без backfill.
+- Сохранены ownership/CSRF/Identity/no-store/строгие DTO, серверные UTC/DateOnly и пагинация.
+  Parent→candidate locks и ownership recheck проверены настоящими гонками обеих очередностей;
+  ошибки записи истории откатывают parent UPDATE. React использует общий ref guard, draft-version,
+  явный успешный refresh после 409/unknown, сохранение draft при transient GET error и cache cleanup.
+- Независимый финальный `node scripts/test-backend.mjs`: **309 unit + 264 PostgreSQL integration
+  passed, 0 failed / skipped**. `npm test`: **419 frontend passed**, 23 файла, без пропусков и
+  падений. Backend/frontend builds, locked restore, audit 0, Compose config/build — passed.
+- Четыре HTTP suites на disposable localhost:18083 прошли: базовые Tasks, execution, control
+  и общий smoke. Известные fixture passwords не обнаружены в API logs, временный проект удалён.
+  API/web проверены только на вымышленных данных; рабочая identity владельца не использовалась.
+
+### Доставка в основной localhost:8080 — выполнена
+
+- До миграции проверены десять прежних migration IDs и ровно одна pending аддитивная
+  `20261114055509_TaskCommentsAndHistory`. Прежние migrations не изменялись.
+- API кратковременно остановлен, PostgreSQL не останавливался и не пересоздавался. Защищённый
+  `pg_dump -Fc` сохранён вне Git:
+  `~/.local/share/schoolcrm/backups/20261114-114450-before-stage53-c1wzxi1r/schoolcrm.dump`
+  (344054 байта, каталог 0700 / файл 0600). `pg_restore --list` прочёл архив, полное восстановление
+  этого backup не выполнялось. CLI logs/fingerprints/evidence защищены в том же каталоге.
+- Штатный `docker compose run --rm --no-deps -T schoolcrm-api --migrate-database` применил
+  только новую миграцию, повторный запуск — успешный no-op. Схема теперь на 11 миграциях;
+  новые TaskComments/TaskHistoryEntries пусты, вымышленных ретроспективных событий нет.
+- До/после совпали агрегированные поля/count/xmin всех 15 старых business/Identity-таблиц,
+  прежние строки истории миграций и TicketNumbers. Содержимое записей/секреты не выводились.
+- Пересозданы **только API/web** из текущих образов (`--no-deps --no-build --force-recreate
+  --wait`), ID PostgreSQL container, database mounts, Data Protection mounts и key ring сохранены.
+  Все три сервиса healthy; отдельно подтверждено совпадение running API/web image IDs с built images.
+- На основном 8080 прошли общий smoke, все новые OpenAPI operations, anonymous 401/no-store;
+  HTML `/tasks` и JS/CSS побайтно совпали с проверенной `frontend/dist`. Повторный snapshot
+  после HTTP подтвердил неизменность прежних данных. Evidence: `delivery.json` рядом с backup.
+
+### Git и ограничения
+
+Исходный main — `cfd6fc2ca614836b75b140fe37d2d104f97d062c`. Remote проверен:
+`https://github.com/kartavy4/school-crm.git`, main без divergence перед публикацией.
+Commit/push 5.3 ещё не выполнены; следующий шаг — focused commit и обычный push по AGENTS §16.1.
+Локальный `opencode.jsonc` сохранён побайтно и исключается из публикации. Runtime/build/test
+исходники сверены с manifest 288 файлов; постоянные инструкции, требования, архитектура и
+зависимости не менялись.
+
+Ручная проверка владельцем optional, не выполнялась; browser business-сценарии не выполнялись.
+Production/LAN/TLS/firewall, реальные данные, репрезентативная нагрузка и полный restore backup
+не проверены. Старые неуспешные прогоны не скрываются. Stage 6 не разрешён и не начинается.

@@ -14,10 +14,24 @@ export interface TaskListQuery {
   dueFrom?: string; dueTo?: string; overdueOnly?: boolean; sort?: 'createdDesc' | 'urgency';
 }
 export interface ChangeTaskStatus { id: string; status: keyof typeof taskStatuses; version: number }
+export interface ManageWorkTask { id: string; priority: keyof typeof taskPriorities; dueDate: string; assignedToId: string; version: number }
+export interface CancelWorkTask { id: string; version: number }
 export interface TaskLookupQuery { page: number; pageSize: number; search: string }
 export interface CreateWorkTask {
   title: string; description: string | null; assignedToId: string; priority: keyof typeof taskPriorities;
   dueDate: string; equipmentId: string | null;
 }
+export interface TaskActivityQuery { page: number; pageSize: number }
+export interface TaskComment { id: string; text: string; author: TaskPerson; createdAt: string }
+export interface TaskCommentPage extends TaskActivityQuery { items: TaskComment[]; totalCount: number }
+export type TaskHistoryEventType = 'Created' | 'PriorityChanged' | 'DueDateChanged' | 'AssigneeChanged' | 'StatusChanged' | 'Completed' | 'Cancelled';
+export interface TaskHistoryEntry {
+  id: string; eventType: TaskHistoryEventType; actor: TaskPerson; createdAt: string;
+  oldStatus: keyof typeof taskStatuses | null; newStatus: keyof typeof taskStatuses | null;
+  oldPriority: keyof typeof taskPriorities | null; newPriority: keyof typeof taskPriorities | null;
+  oldDueDate: string | null; newDueDate: string | null;
+  oldAssignee: TaskPerson | null; newAssignee: TaskPerson | null;
+}
+export interface TaskHistoryPage extends TaskActivityQuery { items: TaskHistoryEntry[]; totalCount: number }
 // Calendar dates never pass through JS Date or UTC conversion.
 export const calendarDate = (value: string) => value.split('-').reverse().join('.');

@@ -258,7 +258,7 @@ public sealed class WorkTaskEndpointTests
         var script = migrator.GenerateScript("20261027052222_TicketAttachments");
         Assert.Contains("CREATE TABLE \"WorkTasks\"", script); Assert.DoesNotContain("DROP TABLE", script); Assert.DoesNotContain("ALTER TABLE", script); Assert.DoesNotContain("TicketNumbers", script);
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(10, (await db.Database.GetAppliedMigrationsAsync()).Count()); Assert.Equal(before, await Snapshot(database.ConnectionString));
+        Assert.Equal(11, (await db.Database.GetAppliedMigrationsAsync()).Count()); Assert.Equal(before, await Snapshot(database.ConnectionString));
         using var client = await Browser(database, owner); var task = await Create(client, Input(owner.Id) with { EquipmentId = device.Id });
         Assert.Equal(before, await Snapshot(database.ConnectionString));
         foreach (var (field, value, code) in new[] { ("Title", " \t ", PostgresErrorCodes.CheckViolation), ("Title", "x\n", PostgresErrorCodes.CheckViolation),

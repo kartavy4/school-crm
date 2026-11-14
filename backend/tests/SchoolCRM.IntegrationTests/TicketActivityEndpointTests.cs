@@ -189,7 +189,7 @@ public sealed class TicketActivityEndpointTests
         var keys=Directory.GetFiles(database.KeysPath).ToDictionary(p=>Path.GetFileName(p)!,p=>File.ReadAllText(p));
         var before=await Snapshot(database.ConnectionString);
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
-        Assert.Equal(before,await Snapshot(database.ConnectionString)); Assert.False(db.Database.HasPendingModelChanges()); Assert.Equal(10,(await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(before,await Snapshot(database.ConnectionString)); Assert.False(db.Database.HasPendingModelChanges()); Assert.Equal(11, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(keys,Directory.GetFiles(database.KeysPath).ToDictionary(p=>Path.GetFileName(p)!,p=>File.ReadAllText(p)));
         Assert.Empty((await client.GetFromJsonAsync<TicketHistoryPage>($"/api/tickets/{ticket.Id}/history"))!.Items); Assert.Equal(ticket.Number,(await Detail(client,ticket.Id)).Number);
         var current=await Detail(client,ticket.Id); (await Put(client,ticket.Id,"status",new { Status="Waiting",current.Version })).EnsureSuccessStatusCode(); Assert.NotEqual(current.Version,(await Detail(client,ticket.Id)).Version);

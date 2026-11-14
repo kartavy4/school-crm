@@ -90,6 +90,7 @@ app.MapClassroomEndpoints();
 app.MapEquipmentEndpoints();
 app.MapTicketEndpoints();
 app.MapWorkTaskEndpoints();
+app.MapWorkTaskActivityEndpoints();
 app.Run();
 
 public partial class Program;

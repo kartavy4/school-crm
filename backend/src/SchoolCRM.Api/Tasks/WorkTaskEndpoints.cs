@@ -69,10 +69,56 @@ public static class WorkTaskEndpoints
                     extensions: new Dictionary<string, object?> { ["code"] = "work_task_stale_version" }),
                 WorkTaskError.InvalidTransition => Results.Problem(statusCode: 409, title: "Переход из текущего статуса недоступен.",
                     extensions: new Dictionary<string, object?> { ["code"] = "work_task_invalid_transition" }),
+                WorkTaskError.Conflict => Results.Problem(statusCode: 409, title: "Параллельное изменение поручения. Обновите данные.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_conflict" }),
                 _ => Results.Ok(result.Value)
             };
         }).RequireAuthorization(AuthorizationPolicies.Admin).AddEndpointFilter<CsrfValidationFilter>()
             .WithTags("WorkTasks").WithSummary("Рабочий статус личного назначения Admin; expected xmin version, без повторного открытия и отмены")
+            .Produces<WorkTaskDetail>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
+        manager.MapPut("/{id}/management", async (string id, ManageWorkTaskRequest request, ClaimsPrincipal user,
+            IWorkTaskService tasks, CancellationToken token) =>
+        {
+            if (!Guid.TryParse(id, out var key) || key == Guid.Empty)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Id"] = ["Укажите непустой UUID."] });
+            if (!UserId(user, out var managerId)) return Results.Unauthorized();
+            var result = await tasks.UpdateManagementAsync(key, managerId, request, token);
+            return result.Error switch
+            {
+                WorkTaskError.Validation => Results.ValidationProblem(result.Errors!),
+                WorkTaskError.NotFound => Results.Problem(statusCode: 404, title: "Поручение не найдено."),
+                WorkTaskError.InvalidAssignee => Results.Problem(statusCode: 409, title: "Исполнитель больше недоступен. Выберите активного IT-администратора.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_invalid_assignee" }),
+                WorkTaskError.StaleVersion => Results.Problem(statusCode: 409, title: "Поручение изменилось. Обновите данные.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_stale_version" }),
+                WorkTaskError.Conflict => Results.Problem(statusCode: 409, title: "Связанные данные изменились. Проверьте исполнителя."),
+                _ => Results.Ok(result.Value)
+            };
+        }).AddEndpointFilter<CsrfValidationFilter>()
+            .WithSummary("Контроль руководителя: приоритет, календарный срок и активный Admin-исполнитель своего поручения")
+            .Produces<WorkTaskDetail>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
+        manager.MapPost("/{id}/cancel", async (string id, CancelWorkTaskRequest request, ClaimsPrincipal user,
+            IWorkTaskService tasks, CancellationToken token) =>
+        {
+            if (!Guid.TryParse(id, out var key) || key == Guid.Empty)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Id"] = ["Укажите непустой UUID."] });
+            if (!UserId(user, out var managerId)) return Results.Unauthorized();
+            var result = await tasks.CancelAsync(key, managerId, request, token);
+            return result.Error switch
+            {
+                WorkTaskError.Validation => Results.ValidationProblem(result.Errors!),
+                WorkTaskError.NotFound => Results.Problem(statusCode: 404, title: "Поручение не найдено."),
+                WorkTaskError.StaleVersion => Results.Problem(statusCode: 409, title: "Поручение изменилось. Обновите данные.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_stale_version" }),
+                WorkTaskError.InvalidTransition => Results.Problem(statusCode: 409, title: "Отменить выполненное поручение нельзя.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "work_task_invalid_transition" }),
+                WorkTaskError.Conflict => Results.Problem(statusCode: 409, title: "Связанные данные изменились. Проверьте поручение."),
+                _ => Results.Ok(result.Value)
+            };
+        }).AddEndpointFilter<CsrfValidationFilter>()
+            .WithSummary("Отмена активного поручения руководителем; выполненное поручение не отменяется")
             .Produces<WorkTaskDetail>().ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
     }
 

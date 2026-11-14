@@ -275,7 +275,7 @@ public sealed class TicketProcessingEndpointTests
         await db.GetService<IMigrator>().MigrateAsync("20261024153519_Tickets");
         var before = await Snapshot(database.ConnectionString);
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync(); Assert.Equal(before, await Snapshot(database.ConnectionString)); Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(10, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(11, (await db.Database.GetAppliedMigrationsAsync()).Count());
         var version = db.Model.FindEntityType(typeof(Ticket))!.FindProperty("Version")!; Assert.True(version.IsConcurrencyToken); Assert.Equal("xmin", version.GetColumnName());
         var detail = await Detail(admin, ticket.Id); Assert.True(detail.Version > 0); Assert.Equal(ticket.Number, detail.Number);
         Assert.Equal("IT-000002", (await Create(admin)).Number);

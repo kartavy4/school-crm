@@ -23,12 +23,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Domain.Tickets.TicketHistoryEntry> TicketHistoryEntries => Set<Domain.Tickets.TicketHistoryEntry>();
 
     public DbSet<Domain.Tasks.WorkTask> WorkTasks => Set<Domain.Tasks.WorkTask>();
+    public DbSet<Domain.Tasks.TaskComment> TaskComments => Set<Domain.Tasks.TaskComment>();
+    public DbSet<Domain.Tasks.TaskHistoryEntry> TaskHistoryEntries => Set<Domain.Tasks.TaskHistoryEntry>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.HasSequence<long>(TicketConfiguration.NumberSequence).StartsAt(1);
         builder.ApplyConfiguration(new WorkTaskConfiguration());
+        builder.ApplyConfiguration(new TaskCommentConfiguration());
+        builder.ApplyConfiguration(new TaskHistoryEntryConfiguration());
         builder.ApplyConfiguration(new TicketConfiguration());
         builder.ApplyConfiguration(new TicketCommentConfiguration());
         builder.ApplyConfiguration(new TicketAttachmentConfiguration());

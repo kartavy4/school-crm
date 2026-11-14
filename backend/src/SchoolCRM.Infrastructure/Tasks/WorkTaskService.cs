@@ -10,7 +10,7 @@ using WorkTaskStatus = SchoolCRM.Domain.Tasks.TaskStatus;
 
 namespace SchoolCRM.Infrastructure.Tasks;
 
-public sealed class WorkTaskService(AppDbContext db, SchoolCalendar calendar) : IWorkTaskService
+public sealed partial class WorkTaskService(AppDbContext db, SchoolCalendar calendar) : IWorkTaskService
 {
     public async Task<WorkTaskResult> CreateAsync(Guid authorId, CreateWorkTaskRequest request, CancellationToken token)
     {
@@ -25,6 +25,8 @@ public sealed class WorkTaskService(AppDbContext db, SchoolCalendar calendar) : 
             var task = WorkTask.Create(request.Title, request.Description, authorId, request.AssignedToId,
                 request.GetPriority(), request.DueDate!.Value, request.EquipmentId);
             db.WorkTasks.Add(task);
+            // The creation event shares the transaction and the timestamp of the assignment itself.
+            db.TaskHistoryEntries.Add(TaskHistoryEntry.Created(task.Id, authorId, task.CreatedAt));
             await db.SaveChangesAsync(token);
             var value = await GetAsync(task.Id, authorId, true, false, token);
             await transaction.CommitAsync(token);
@@ -48,11 +50,25 @@ public sealed class WorkTaskService(AppDbContext db, SchoolCalendar calendar) : 
         if (task is null) return new(Error: WorkTaskError.NotFound);
         if (db.Entry(task).Property<uint>("Version").CurrentValue != request.Version)
             return new(Error: WorkTaskError.StaleVersion);
-        var change = task.ChangeStatus(Enum.Parse<WorkTaskStatus>(request.Status!), calendar.UtcNow);
+        var utcNow = calendar.UtcNow;
+        var oldStatus = task.Status;
+        var change = task.ChangeStatus(Enum.Parse<WorkTaskStatus>(request.Status!), utcNow);
         if (change == WorkTaskStatusChange.InvalidTransition) return new(Error: WorkTaskError.InvalidTransition);
         try
         {
-            if (change == WorkTaskStatusChange.Changed) await db.SaveChangesAsync(token);
+            if (change == WorkTaskStatusChange.Changed)
+            {
+                // The parent row is updated first and the event is written afterwards inside the same
+                // transaction. The event insert takes a KEY SHARE lock on the parent row, and upgrading
+                // that lock to FOR UPDATE later could deadlock with a concurrent manager transaction.
+                await db.SaveChangesAsync(token);
+                var history = TaskHistoryEntry.StatusChanged(id, actorId, oldStatus, task.Status, utcNow);
+                if (history is not null)
+                {
+                    db.TaskHistoryEntries.Add(history);
+                    await db.SaveChangesAsync(token);
+                }
+            }
             else
             {
                 // Validate no-op under a row lock: no UPDATE, timestamps or xmin change.
@@ -64,6 +80,9 @@ public sealed class WorkTaskService(AppDbContext db, SchoolCalendar calendar) : 
             return new(value);
         }
         catch (DbUpdateConcurrencyException) { return new(Error: WorkTaskError.StaleVersion); }
+        catch (Exception exception) when (exception is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure }
+            || exception is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure } })
+        { return new(Error: WorkTaskError.Conflict); }
     }
 
     public async Task<WorkTaskPage> ListAsync(Guid userId, WorkTaskListQuery query, CancellationToken token)

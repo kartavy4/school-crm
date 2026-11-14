@@ -3,8 +3,9 @@ import { Alert, Button, Select, Space } from 'antd';
 import { useTaskLookup } from '../hooks/useWorkTasks';
 import { taskErrorMessage } from '../api/errors';
 
-export function TaskLookupPicker({ id, kind, value, onChange, disabled }: {
+export function TaskLookupPicker({ id, kind, value, onChange, disabled, currentLabel }: {
   id?: string; kind: 'assignees' | 'equipment'; value?: string | null; onChange?: (value: string | null) => void; disabled?: boolean;
+  currentLabel?: string;
 }) {
   const [search, setSearch] = useState('');
   const [params, setParams] = useState({ page: 1, pageSize: 20, search: '' });
@@ -17,7 +18,12 @@ export function TaskLookupPicker({ id, kind, value, onChange, disabled }: {
   const query = useTaskLookup(kind, params);
   const options = (query.data?.items ?? []).map(item => ({ value: item.id,
     label: 'displayName' in item ? item.displayName : [item.name, item.classroomNumber ? `каб. ${item.classroomNumber}` : null].filter(Boolean).join(' · ') }));
-  if (value && selected?.value === value && !options.some(option => option.value === value)) options.unshift(selected);
+  // The current value can be missing from the list, for example an assignee who is no longer active.
+  // It keeps a readable label instead of a bare identifier and does not block the other fields.
+  if (value && !options.some(option => option.value === value)) {
+    const fallback = selected?.value === value ? selected : currentLabel ? { value, label: currentLabel } : null;
+    if (fallback) options.unshift(fallback);
+  }
   return <div><Select id={id} disabled={disabled} value={value ?? undefined} allowClear style={{ width: '100%' }}
     placeholder={kind === 'assignees' ? 'Выберите IT-администратора' : 'Без привязки к оборудованию'}
     showSearch={{ filterOption: false, onSearch: setSearch }} options={options} loading={query.isFetching}

@@ -39,6 +39,30 @@ public sealed class WorkTask
         return WorkTaskStatusChange.Changed;
     }
 
+    /// <summary>Manager control of priority, deadline and assignee. Only these fields change; the status is never reopened.</summary>
+    public WorkTaskManagementChange UpdateManagement(TaskPriority priority, DateOnly dueDate, Guid assignedToId,
+        DateTime utcNow)
+    {
+        if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
+        if (assignedToId == Guid.Empty) throw new ArgumentException("Выберите исполнителя.", nameof(assignedToId));
+        if (utcNow.Kind != DateTimeKind.Utc) throw new ArgumentException("Требуется серверное время UTC.", nameof(utcNow));
+        var change = new WorkTaskManagementChange(priority != Priority, dueDate != DueDate, assignedToId != AssignedToId,
+            Priority, DueDate, AssignedToId);
+        // A no-op must not touch UpdatedAt, CompletedAt or the stored row.
+        if (!change.AnyChanged) return change;
+        Priority = priority; DueDate = dueDate; AssignedToId = assignedToId; UpdatedAt = utcNow;
+        return change;
+    }
+
+    /// <summary>Manager cancellation of an active assignment. A completed assignment cannot be cancelled.</summary>
+    public WorkTaskCancelOutcome Cancel(DateTime utcNow)
+    {
+        if (utcNow.Kind != DateTimeKind.Utc) throw new ArgumentException("Требуется серверное время UTC.", nameof(utcNow));
+        if (Status == TaskStatus.Completed) return WorkTaskCancelOutcome.InvalidTransition;
+        if (Status == TaskStatus.Cancelled) return WorkTaskCancelOutcome.Unchanged;
+        Status = TaskStatus.Cancelled; UpdatedAt = utcNow; return WorkTaskCancelOutcome.Changed;
+    }
+
     public static WorkTask Create(string? title, string? description, Guid createdById, Guid assignedToId,
         TaskPriority priority, DateOnly dueDate, Guid? equipmentId = null)
     {
@@ -68,3 +92,11 @@ public sealed class WorkTask
 }
 
 public enum WorkTaskStatusChange { Unchanged, Changed, InvalidTransition }
+public enum WorkTaskCancelOutcome { Unchanged, Changed, InvalidTransition }
+
+/// <summary>Describes which manager-controlled fields actually changed, so history stays factual.</summary>
+public sealed record WorkTaskManagementChange(bool PriorityChanged, bool DueDateChanged, bool AssigneeChanged,
+    TaskPriority OldPriority, DateOnly OldDueDate, Guid OldAssignedToId)
+{
+    public bool AnyChanged => PriorityChanged || DueDateChanged || AssigneeChanged;
+}

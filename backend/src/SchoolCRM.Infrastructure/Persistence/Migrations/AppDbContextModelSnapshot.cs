@@ -315,6 +315,104 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolCRM.Domain.Tasks.TaskComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("TaskId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("TaskComments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TaskComments_Text_NotBlank", "\"Text\" ~ '[^[:space:]]'");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tasks.TaskHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("NewAssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("NewDueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NewPriority")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("NewStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("OldAssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("OldDueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("OldPriority")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("OldStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("NewAssigneeId");
+
+                    b.HasIndex("OldAssigneeId");
+
+                    b.HasIndex("TaskId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("TaskHistoryEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TaskHistoryEntries_Values", "(\"EventType\" = 'Created' AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldDueDate\" IS NULL AND \"NewDueDate\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'StatusChanged' AND \"OldStatus\" IS NOT NULL AND \"NewStatus\" IS NOT NULL AND \"OldStatus\" <> \"NewStatus\" AND \"OldStatus\" IN ('New','InProgress','Blocked') AND \"NewStatus\" IN ('New','InProgress','Blocked') AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldDueDate\" IS NULL AND \"NewDueDate\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'Completed' AND \"OldStatus\" IS NOT NULL AND \"NewStatus\" IS NOT NULL AND \"NewStatus\" = 'Completed' AND \"OldStatus\" <> \"NewStatus\" AND \"OldStatus\" IN ('New','InProgress','Blocked') AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldDueDate\" IS NULL AND \"NewDueDate\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'Cancelled' AND \"OldStatus\" IS NOT NULL AND \"NewStatus\" IS NOT NULL AND \"NewStatus\" = 'Cancelled' AND \"OldStatus\" <> \"NewStatus\" AND \"OldStatus\" IN ('New','InProgress','Blocked') AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldDueDate\" IS NULL AND \"NewDueDate\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'PriorityChanged' AND \"OldPriority\" IS NOT NULL AND \"NewPriority\" IS NOT NULL AND \"OldPriority\" <> \"NewPriority\" AND \"OldPriority\" IN ('Low','Normal','High','Critical') AND \"NewPriority\" IN ('Low','Normal','High','Critical') AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldDueDate\" IS NULL AND \"NewDueDate\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'DueDateChanged' AND \"OldDueDate\" IS NOT NULL AND \"NewDueDate\" IS NOT NULL AND \"OldDueDate\" <> \"NewDueDate\" AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldAssigneeId\" IS NULL AND \"NewAssigneeId\" IS NULL)\nOR (\"EventType\" = 'AssigneeChanged' AND \"OldAssigneeId\" IS NOT NULL AND \"NewAssigneeId\" IS NOT NULL AND \"OldAssigneeId\" <> \"NewAssigneeId\" AND \"OldStatus\" IS NULL AND \"NewStatus\" IS NULL AND \"OldPriority\" IS NULL AND \"NewPriority\" IS NULL AND \"OldDueDate\" IS NULL AND \"NewDueDate\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("SchoolCRM.Domain.Tasks.WorkTask", b =>
                 {
                     b.Property<Guid>("Id")
@@ -807,6 +905,46 @@ namespace SchoolCRM.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_EquipmentMaintenanceRecords_Equipment_EquipmentId");
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tasks.TaskComment", b =>
+                {
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Domain.Tasks.WorkTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SchoolCRM.Domain.Tasks.TaskHistoryEntry", b =>
+                {
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NewAssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolCRM.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OldAssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolCRM.Domain.Tasks.WorkTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SchoolCRM.Domain.Tasks.WorkTask", b =>
