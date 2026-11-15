@@ -7,6 +7,7 @@ import { createTicket } from '../api/tickets';
 import { TicketsApiError } from '../api/errors';
 import { uploadTicketAttachment } from '../api/attachments';
 import { ticketKeys, sessionScope } from './useTickets';
+import { dashboardKeys } from '../../dashboard/hooks/useDashboard';
 import type { CreateTicketRequest, TicketCreatedResponse, TicketAttachmentUploadResult } from '../types';
 
 export function useCreateTicket(onCreated: (ticket: TicketCreatedResponse, attachments: TicketAttachmentUploadResult[]) => void) {
@@ -31,6 +32,7 @@ export function useCreateTicket(onCreated: (ticket: TicketCreatedResponse, attac
       if (sameSession() && session?.roles.includes('Teacher') && !session.mustChangePassword) {
         setCreatedNumber(ticket.number);
         void client.invalidateQueries({ queryKey: ticketKeys.all });
+        void client.invalidateQueries({ queryKey: dashboardKeys.all });
         const results: TicketAttachmentUploadResult[] = selectedFiles.current.map(file => ({ name: file.name, status: 'notSent' }));
         for (let i = 0; i < selectedFiles.current.length; i++) {
           if (!sameSession()) return;

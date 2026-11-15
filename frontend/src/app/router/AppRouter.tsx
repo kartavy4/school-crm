@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
-import { HomePage } from '../../pages/HomePage';
+import { DashboardPage } from '../../features/dashboard/components/DashboardPage';
 import { WorkTasksPage } from '../../features/tasks/components/WorkTasksPage';
 import { NotFoundPage } from '../../pages/NotFoundPage';
 import { AdminRoute, LoginRoute, ProtectedRoute } from '../../features/auth/components/AuthRoutes';
@@ -26,7 +26,7 @@ export function AppRoutes() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
+          <Route index element={<DashboardPage />} />
           <Route path="tickets" element={<TicketsPage />} />
           <Route path="tickets/:id" element={<TicketsPage />} />
           <Route path="equipment" element={<EquipmentPage />} />

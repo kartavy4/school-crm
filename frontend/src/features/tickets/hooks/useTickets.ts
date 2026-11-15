@@ -5,6 +5,7 @@ import { clearPrivateQueries } from '../../auth/hooks/useAuthMutations';
 import type { CurrentUser } from '../../auth/types';
 import { changeTicket, getTicket, listTicketAssignees, listTickets } from '../api/tickets';
 import { TicketsApiError } from '../api/errors';
+import { dashboardKeys } from '../../dashboard/hooks/useDashboard';
 import type { TicketAssigneeQuery, TicketListQuery, TicketOperation } from '../types';
 
 export const ticketKeys = {
@@ -64,6 +65,8 @@ export function useTicketOperation(onSuccess: () => void) {
       onSuccess();
       // The Tickets root includes the related history queries as well as list/detail.
       await client.invalidateQueries({ queryKey: ticketKeys.all });
+      // The dashboard shows the same tickets: counters and lists must not stay stale.
+      await client.invalidateQueries({ queryKey: dashboardKeys.all });
     },
     onError: async error => {
       if (!sameSession() || !(error instanceof TicketsApiError)) return;

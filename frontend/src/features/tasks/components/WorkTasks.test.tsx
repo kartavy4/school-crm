@@ -124,7 +124,9 @@ it('late POST response after logout is ignored', async () => {
 it('creation invalidates only current task lists and leaves other application data untouched', async () => {
   const view = open(); await form(); await fill(); const spy = vi.spyOn(view.client, 'invalidateQueries'); await submit(); await screen.findByText('Поручение успешно создано.');
   expect(spy.mock.calls.some(([options]) => JSON.stringify(options?.queryKey) === JSON.stringify(workTaskKeys.lists))).toBe(true);
-  expect(spy.mock.calls.every(([options]) => options?.queryKey?.[0] === 'work-tasks')).toBe(true);
+  // The dashboard shows the same assignments and must be refreshed together with the lists.
+  expect(spy.mock.calls.some(([options]) => JSON.stringify(options?.queryKey) === JSON.stringify(['dashboard']))).toBe(true);
+  expect(spy.mock.calls.every(([options]) => ['work-tasks', 'dashboard'].includes(options?.queryKey?.[0] as string))).toBe(true);
 });
 it('lookup errors offer safe GET retry and search is server-side', async () => {
   mock.tasks.lookupError = httpError(500); open(); await form(); await screen.findAllByText('Не удалось загрузить данные. Повторите запрос.');

@@ -45,6 +45,11 @@ for (const kind of ['status', 'priority', 'assignee']) await request(`/api/ticke
 await request('/api/tickets', 401, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ title: 'Проверка', description: 'Проверка', category: 'Other' }) });
 await request('/api/equipment/00000000-0000-0000-0000-000000000001/maintenance', 401);
+await request('/api/dashboard/admin', 401);
+await request('/api/dashboard/manager', 401);
+await request('/api/dashboard/teacher', 401);
+await request('/api/dashboard/admin/work', 401);
+await request('/api/dashboard/admin/history', 401);
 await request('/api/auth/login', 400, {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ userName: 'smoke-test', password: 'unused' }),

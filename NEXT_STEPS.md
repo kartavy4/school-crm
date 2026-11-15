@@ -1,5 +1,15 @@
 # SchoolCRM — Next Steps
 
+**Текущий статус (15.11.2026): Stage 6 — Completed — verified, independently reviewed, delivered and published.**
+Панель работы и история значимых действий реализованы поверх существующих модулей Tickets и Tasks:
+новых таблиц, счётчиков, хранилища аудита и зависимостей нет, схема БД не менялась, новая миграция
+не создавалась. Проверено: **323 unit + 286 PostgreSQL integration + 441 frontend tests** (все passed,
+0 skipped), typecheck/build/audit, compose build, общий smoke и новый `smoke-dashboard.mjs` на
+disposable fixture. Доставка на localhost:8080 выполнена с защищённым backup и без миграций; публикация
+в `kartavy4/school-crm:main` выполнена. Фактические проверки, известное ограничение по единичному
+неуспешному frontend-прогону и доставка — [docs/STAGE_6_REPORT.md](docs/STAGE_6_REPORT.md),
+PROJECT_STATE §38–§39.
+
 **Текущий статус (14.11.2026): Stage 5.3 — Completed — verified, reviewed, locally delivered
 and published; manual check optional.** Контроль руководителя, отмена, комментарии и история реализованы и
 проверены. Основной localhost:8080 обновлён до 5.3, схема — 11 миграций; backup, миграция/repeat,

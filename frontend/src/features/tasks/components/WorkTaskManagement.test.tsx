@@ -54,7 +54,9 @@ it('a successful management change updates the card and invalidates the list and
   const keys = spy.mock.calls.map(([options]) => options?.queryKey ?? []);
   expect(keys.some(key => key[0] === 'work-tasks' && key[1] === 'list')).toBe(true);
   expect(keys.some(key => key[0] === 'work-tasks' && key[1] === 'history')).toBe(true);
-  expect(keys.every(key => key[0] === 'work-tasks')).toBe(true);
+  // The dashboard shows the same assignments and must be refreshed together with the lists.
+  expect(keys.some(key => key[0] === 'dashboard')).toBe(true);
+  expect(keys.every(key => key[0] === 'work-tasks' || key[0] === 'dashboard')).toBe(true);
 });
 
 it('the assigned admin never sees the manager control panel', async () => {

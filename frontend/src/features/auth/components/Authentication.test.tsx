@@ -99,7 +99,7 @@ it('blocks duplicate submission while the login is pending', async () => {
   await waitFor(() => expect((screen.getByLabelText('Логин') as HTMLInputElement).disabled).toBe(true));
   await user.click(screen.getByRole('button', { name: /Войти/ }));
   await act(async () => resolveLogin());
-  await screen.findByText('Состояние системы');
+  await screen.findByText('Панель работы');
   expect(mock.server.loginCalls).toBe(1);
 });
 
@@ -121,7 +121,7 @@ it('reports an unconfirmed session if /me returns 401 after a successful login P
 it('redirects an authenticated visitor from login to home', async () => {
   mock.server.user = testUser;
   openApp();
-  expect(await screen.findByText('Состояние системы')).toBeTruthy();
+  expect(await screen.findByText('Панель работы')).toBeTruthy();
   expect(screen.getByLabelText('Текущий путь').textContent).toBe('/');
   expect(screen.queryByLabelText('Пароль')).toBeNull();
 });
@@ -130,7 +130,7 @@ it('does not redirect outside the application after login', async () => {
   openApp('/login', { from: '//evil.example' });
   const user = await fillLogin();
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-  await screen.findByText('Состояние системы');
+  await screen.findByText('Панель работы');
   expect(screen.getByLabelText('Текущий путь').textContent).toBe('/');
 });
 

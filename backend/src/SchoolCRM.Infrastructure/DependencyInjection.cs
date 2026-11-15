@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Tickets.ITicketService, Tickets.TicketService>();
         services.AddScoped<Application.Tickets.ITicketAttachmentService, Tickets.TicketAttachmentService>();
         services.AddScoped<Application.Tasks.IWorkTaskService, Tasks.WorkTaskService>();
+        services.AddScoped<Application.Dashboard.IDashboardService, Dashboard.DashboardService>();
         return services;
     }
 }

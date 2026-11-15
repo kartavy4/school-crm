@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using SchoolCRM.Api.Authentication;
@@ -25,15 +26,17 @@ internal sealed class AuthenticationTestFactory : WebApplicationFactory<Program>
     private readonly string? sharedKeysPath;
     private readonly string? remotePeer;
     private readonly string? knownProxy;
+    private readonly DateTime? fixedUtcNow;
 
     public AuthenticationTestFactory(string connectionString, string environment = "Development", string? keysPath = null,
-        string? remotePeer = null, string? knownProxy = null)
+        string? remotePeer = null, string? knownProxy = null, DateTime? fixedUtcNow = null)
     {
         this.connectionString = connectionString;
         this.environment = environment;
         sharedKeysPath = keysPath;
         this.remotePeer = remotePeer;
         this.knownProxy = knownProxy;
+        this.fixedUtcNow = fixedUtcNow;
         Directory.CreateDirectory(temporaryDirectory);
     }
 
@@ -58,6 +61,15 @@ internal sealed class AuthenticationTestFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<IStartupFilter>(new TestRemotePeer(remotePeer));
             services.AddTransient<IStartupFilter, TestRoleEndpoints>();
+            if (fixedUtcNow is { } instant)
+            {
+                // A fixed school clock makes the calendar day of the tests independent of the moment of the run.
+                services.AddSingleton(provider => new SchoolCRM.Application.Tasks.SchoolCalendar(
+                    new FixedTimeProvider(instant),
+                    TimeZoneInfo.FindSystemTimeZoneById(
+                        provider.GetRequiredService<IConfiguration>()["SchoolTimeZone"]
+                        ?? throw new InvalidOperationException("SchoolTimeZone is not configured."))));
+            }
         });
     }
 
@@ -115,21 +127,22 @@ internal sealed class AuthenticationTestDatabase : IAsyncDisposable
     private readonly string databaseName;
     private readonly string temporaryDirectory;
 
-    private AuthenticationTestDatabase(string adminConnectionString, string connectionString, string databaseName)
+    private AuthenticationTestDatabase(string adminConnectionString, string connectionString, string databaseName,
+        DateTime? fixedUtcNow = null)
     {
         this.adminConnectionString = adminConnectionString;
         this.databaseName = databaseName;
         ConnectionString = connectionString;
         temporaryDirectory = Path.Combine(Path.GetTempPath(), "schoolcrm-auth-db-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporaryDirectory);
-        Factory = new AuthenticationTestFactory(connectionString, keysPath: KeysPath);
+        Factory = new AuthenticationTestFactory(connectionString, keysPath: KeysPath, fixedUtcNow: fixedUtcNow);
     }
 
     public string ConnectionString { get; }
     public string KeysPath => Path.Combine(temporaryDirectory, "keys");
     public AuthenticationTestFactory Factory { get; }
 
-    public static async Task<AuthenticationTestDatabase> CreateAsync()
+    public static async Task<AuthenticationTestDatabase> CreateAsync(DateTime? fixedUtcNow = null)
     {
         var configured = PostgreSqlTestConfiguration.GetConnectionString()
             ?? throw new InvalidOperationException("PostgreSQL test connection is required.");
@@ -144,7 +157,7 @@ internal sealed class AuthenticationTestDatabase : IAsyncDisposable
             await command.ExecuteNonQueryAsync();
         }
 
-        var database = new AuthenticationTestDatabase(admin.ConnectionString, isolated.ConnectionString, databaseName);
+        var database = new AuthenticationTestDatabase(admin.ConnectionString, isolated.ConnectionString, databaseName, fixedUtcNow);
         try
         {
             await using var scope = database.Factory.Services.CreateAsyncScope();
@@ -184,6 +197,12 @@ internal sealed class AuthenticationTestDatabase : IAsyncDisposable
         await command.ExecuteNonQueryAsync();
         Directory.Delete(temporaryDirectory, recursive: true);
     }
+}
+
+/// <summary>A server clock that always returns the same UTC instant.</summary>
+internal sealed class FixedTimeProvider(DateTime utcNow) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => new(utcNow, TimeSpan.Zero);
 }
 
 internal sealed record TestAccount(Guid Id, string UserName, string DisplayName, string Password);

@@ -106,7 +106,9 @@ it('double submit is guarded and only confirmed PUT updates detail and current t
   expect(screen.queryByText('Статус поручения сохранён.')).toBeNull();
   await act(async () => gate.resolve()); await screen.findByText('Статус поручения сохранён.');
   expect(spy.mock.calls.some(([options]) => JSON.stringify(options?.queryKey) === JSON.stringify(workTaskKeys.lists))).toBe(true);
-  expect(spy.mock.calls.every(([options]) => options?.queryKey?.[0] === 'work-tasks')).toBe(true);
+  // The dashboard shows the same assignments and must be refreshed together with the lists.
+  expect(spy.mock.calls.some(([options]) => JSON.stringify(options?.queryKey) === JSON.stringify(['dashboard']))).toBe(true);
+  expect(spy.mock.calls.every(([options]) => ['work-tasks', 'dashboard'].includes(options?.queryKey?.[0] as string))).toBe(true);
 });
 it.each(['logout', 'identity', 'unmount'])('late PUT response after %s cannot write private cache or show success', async mode => {
   const gate = deferred(); mock.tasks.beforeStatus = () => gate.promise; const view = open();

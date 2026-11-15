@@ -5,6 +5,7 @@ using SchoolCRM.Api.Classrooms;
 using SchoolCRM.Api.Equipment;
 using SchoolCRM.Api.Tickets;
 using SchoolCRM.Api.Tasks;
+using SchoolCRM.Api.Dashboard;
 using SchoolCRM.Infrastructure;
 using SchoolCRM.Infrastructure.Persistence;
 using Serilog;
@@ -48,7 +49,8 @@ app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api/auth") || context.Request.Path.StartsWithSegments("/api/users") ||
         context.Request.Path.StartsWithSegments("/api/classrooms") || context.Request.Path.StartsWithSegments("/api/equipment") ||
-        context.Request.Path.StartsWithSegments("/api/tickets") || context.Request.Path.StartsWithSegments("/api/work-tasks"))
+        context.Request.Path.StartsWithSegments("/api/tickets") || context.Request.Path.StartsWithSegments("/api/work-tasks") ||
+        context.Request.Path.StartsWithSegments("/api/dashboard"))
     {
         context.Response.Headers.CacheControl = "no-store";
         if (!app.Environment.IsDevelopment() && !context.Request.IsHttps)
@@ -91,6 +93,7 @@ app.MapEquipmentEndpoints();
 app.MapTicketEndpoints();
 app.MapWorkTaskEndpoints();
 app.MapWorkTaskActivityEndpoints();
+app.MapDashboardEndpoints();
 app.Run();
 
 public partial class Program;

@@ -5,6 +5,7 @@ import { clearPrivateQueries } from '../../auth/hooks/useAuthMutations';
 import type { CurrentUser } from '../../auth/types';
 import { addTaskComment, cancelWorkTask, changeWorkTaskStatus, createWorkTask, getWorkTask, listTaskComments, listTaskHistory, listWorkTasks, taskAssignees, taskEquipment, updateWorkTaskManagement } from '../api/workTasks';
 import { WorkTasksApiError } from '../api/errors';
+import { dashboardKeys } from '../../dashboard/hooks/useDashboard';
 import type { CancelWorkTask, ChangeTaskStatus, CreateWorkTask, ManageWorkTask, TaskActivityQuery, TaskListQuery, TaskLookupQuery, TaskPage, TaskPerson, TaskEquipment, WorkTaskDetail } from '../types';
 
 export const taskIdentity = (user: CurrentUser | null | undefined) => user ? `${user.id}:${[...user.roles].sort().join(',')}:${user.mustChangePassword}` : 'anonymous';
@@ -62,6 +63,7 @@ export function useCreateWorkTask(onCreated: (value: WorkTaskDetail) => void) {
       // A Manager+Admin can assign to themselves.
       if (result.assignedTo.id === client.getQueryData<CurrentUser | null>(currentUserKey)?.id)
         void client.invalidateQueries({ queryKey: workTaskKeys.lists, predicate: q => q.queryKey[2] === identity.current && (q.queryKey[3] as TaskListQuery)?.scope === 'assigned' });
+      void client.invalidateQueries({ queryKey: dashboardKeys.all });
       onCreated(result);
     },
     onError: async error => {
@@ -92,6 +94,7 @@ export function useWorkTaskStatus(onSaved: () => void, onFailure: (error: unknow
       client.setQueryData(workTaskKeys.detail(request.id, identity.current), result);
       void client.invalidateQueries({ queryKey: workTaskKeys.lists, predicate: q => q.queryKey[2] === identity.current });
       void client.invalidateQueries({ queryKey: workTaskKeys.history(request.id, identity.current) });
+      void client.invalidateQueries({ queryKey: dashboardKeys.all });
       onSaved();
     },
     onError: async error => {
@@ -125,6 +128,7 @@ export function useWorkTaskManagement(onSaved: () => void, onFailure: (error: un
       client.setQueryData(workTaskKeys.detail(request.id, identity.current), result);
       void client.invalidateQueries({ queryKey: workTaskKeys.lists, predicate: q => q.queryKey[2] === identity.current });
       void client.invalidateQueries({ queryKey: workTaskKeys.history(request.id, identity.current) });
+      void client.invalidateQueries({ queryKey: dashboardKeys.all });
       onSaved();
     },
     onError: async error => {
@@ -158,6 +162,7 @@ export function useCancelWorkTask(onSaved: () => void, onFailure: (error: unknow
       client.setQueryData(workTaskKeys.detail(request.id, identity.current), result);
       void client.invalidateQueries({ queryKey: workTaskKeys.lists, predicate: q => q.queryKey[2] === identity.current });
       void client.invalidateQueries({ queryKey: workTaskKeys.history(request.id, identity.current) });
+      void client.invalidateQueries({ queryKey: dashboardKeys.all });
       onSaved();
     },
     onError: async error => {

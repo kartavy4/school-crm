@@ -1,12 +1,13 @@
 # SchoolCRM — ChatGPT Handoff
 
-**Последнее обновление:** 02.11.2026
+**Последнее обновление:** 15.11.2026
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
-**Последний принятый этап:** Stage 4.3 — Комментарии и история (Completed / Accepted по заданию 4.4)
-**Текущий этап:** Stage 5.2 — Task Execution & Overdue Tracking: Implemented / Pending Independent Code Review
-**Основной Development:** [localhost:8080/tasks](http://localhost:8080/tasks) обслуживает 5.2; сохранность БД проверена (PROJECT_STATE §30).
-**Следующее действие:** независимый Code Review 5.2 и ручная приёмка по [отчёту](docs/STAGE_5_2_REPORT.md); 5.3 не разрешён
+**Последний принятый этап:** Stage 5.3 — Контроль руководителя, отмена, комментарии и история (Completed / Accepted, 14.11.2026)
+**Текущий этап:** Stage 6 — панель работы и история значимых действий: Completed — reviewed, delivered to localhost, published (15.11.2026)
+**Основной Development:** [localhost:8080](http://localhost:8080) обслуживает Stage 6; схема — 11 миграций, миграций Stage 6 нет; сохранность БД, ключей и volumes проверена (PROJECT_STATE §39).
+**Следующее действие:** отдельное задание владельца; Stage 7 не разрешён и не начинается автоматически.
+**Отчёт этапа:** [docs/STAGE_6_REPORT.md](docs/STAGE_6_REPORT.md)
 
 ---
 
