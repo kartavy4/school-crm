@@ -2,6 +2,7 @@ import { Empty, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from 'react-router-dom';
 import { dashboardCalendarDate, dashboardPriorityLabel, dashboardStatusLabel, type DashboardWorkItem } from '../types';
+import { ScrollableTable } from './ScrollableTable';
 
 export function priorityColor(priority: string): string | undefined {
   return priority === 'Critical' ? 'red' : priority === 'High' ? 'orange' : undefined;
@@ -21,8 +22,14 @@ const columns: ColumnsType<DashboardWorkItem> = [
 
 // A link is only rendered for a record the current user may open: tickets of the school for an administrator,
 // own requests for a teacher and own assignments for an administrator or a manager.
-export function WorkItemTable({ items, empty }: { items: DashboardWorkItem[]; empty: string }) {
-  return <Table<DashboardWorkItem> size="small" rowKey={item => `${item.kind}-${item.id}`} columns={columns}
-    dataSource={items} pagination={false} scroll={{ x: 720 }}
-    locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} /> }} />;
+export function WorkItemTable({ items, empty, label = 'Заявки и поручения' }: {
+  items: DashboardWorkItem[];
+  empty: string;
+  label?: string;
+}) {
+  return <ScrollableTable label={label}>
+    <Table<DashboardWorkItem> size="small" rowKey={item => `${item.kind}-${item.id}`} columns={columns}
+      dataSource={items} pagination={false} scroll={{ x: 720 }}
+      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} /> }} />
+  </ScrollableTable>;
 }

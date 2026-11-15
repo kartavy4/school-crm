@@ -5,6 +5,7 @@ import { dashboardErrorMessage } from '../api/errors';
 import { useAdminDashboard } from '../hooks/useDashboard';
 import { dashboardPriorityLabel, dashboardStatusLabel, type DashboardTicketItem } from '../types';
 import { StatCards } from './StatCards';
+import { ScrollableTable } from './ScrollableTable';
 import { WorkItemTable, priorityColor } from './WorkItemTable';
 import { UnifiedWorkList } from './UnifiedWorkList';
 import { AuditHistoryList } from './AuditHistoryList';
@@ -40,9 +41,11 @@ export function AdminDashboardPanel() {
     <Row gutter={[20, 20]}>
       <Col xs={24} lg={12}>
         <Card title="Последние обращения" className="dashboard-card">
-          <Table<DashboardTicketItem> size="small" rowKey="id" columns={recentColumns} dataSource={data.recentTickets}
-            pagination={false} scroll={{ x: 760 }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Заявок пока нет." /> }} />
+          <ScrollableTable label="Последние обращения">
+            <Table<DashboardTicketItem> size="small" rowKey="id" columns={recentColumns} dataSource={data.recentTickets}
+              pagination={false} scroll={{ x: 760 }}
+              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Заявок пока нет." /> }} />
+          </ScrollableTable>
         </Card>
       </Col>
       <Col xs={24} lg={12}>
@@ -51,7 +54,7 @@ export function AdminDashboardPanel() {
             <Typography.Text type="secondary">
               Критические заявки школы и ваши активные поручения со срочным приоритетом или просроченным сроком. Не более десяти записей.
             </Typography.Text>
-            <WorkItemTable items={data.urgentItems} empty="Критических и срочных записей нет." />
+            <WorkItemTable items={data.urgentItems} empty="Критических и срочных записей нет." label="Критические и срочные" />
           </Space>
         </Card>
       </Col>

@@ -23,7 +23,8 @@ export function UnifiedWorkList() {
         : query.isPending ? <Typography.Text>Загружаем список работы…</Typography.Text>
           : <>
             <Typography.Text type="secondary">Сортировка: приоритет, затем ближайший срок, затем новые записи.</Typography.Text>
-            <WorkItemTable items={query.data.items} empty="Назначенной активной работы пока нет." />
+            <WorkItemTable items={query.data.items} empty="Назначенной активной работы пока нет."
+              label="Единый список назначенной работы" />
             <Pagination aria-label="Страницы назначенной работы" current={params.page} pageSize={params.pageSize}
               total={query.data.totalCount} responsive
               onChange={(page, pageSize) => setParams(current => ({ ...current, page: pageSize !== current.pageSize ? 1 : page, pageSize }))} />

@@ -5,6 +5,7 @@ import { dashboardErrorMessage } from '../api/errors';
 import { useTeacherDashboard } from '../hooks/useDashboard';
 import { dashboardPriorityLabel, dashboardStatusLabel, type DashboardTicketItem, type DashboardTicketStatusChange } from '../types';
 import { StatCards } from './StatCards';
+import { ScrollableTable } from './ScrollableTable';
 import { priorityColor } from './WorkItemTable';
 
 const openColumns: ColumnsType<DashboardTicketItem> = [
@@ -48,16 +49,20 @@ export function TeacherDashboardPanel() {
     <Row gutter={[20, 20]}>
       <Col xs={24} lg={12}>
         <Card title="Мои открытые заявки" className="dashboard-card">
-          <Table<DashboardTicketItem> size="small" rowKey="id" columns={openColumns} dataSource={data.openTicketsList}
-            pagination={false} scroll={{ x: 700 }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Открытых заявок нет." /> }} />
+          <ScrollableTable label="Мои открытые заявки">
+            <Table<DashboardTicketItem> size="small" rowKey="id" columns={openColumns} dataSource={data.openTicketsList}
+              pagination={false} scroll={{ x: 700 }}
+              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Открытых заявок нет." /> }} />
+          </ScrollableTable>
         </Card>
       </Col>
       <Col xs={24} lg={12}>
         <Card title="Последние изменения статусов" className="dashboard-card">
-          <Table<DashboardTicketStatusChange> size="small" rowKey={item => `${item.ticketId}-${item.eventId}`}
-            columns={changeColumns} dataSource={data.recentStatusChanges} pagination={false} scroll={{ x: 700 }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Изменений статусов пока нет." /> }} />
+          <ScrollableTable label="Последние изменения статусов">
+            <Table<DashboardTicketStatusChange> size="small" rowKey={item => `${item.ticketId}-${item.eventId}`}
+              columns={changeColumns} dataSource={data.recentStatusChanges} pagination={false} scroll={{ x: 700 }}
+              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Изменений статусов пока нет." /> }} />
+          </ScrollableTable>
         </Card>
       </Col>
     </Row>

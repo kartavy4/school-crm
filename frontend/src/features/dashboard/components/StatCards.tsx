@@ -1,4 +1,4 @@
-import { Card, Col, Row, Statistic } from 'antd';
+import { Card, Statistic } from 'antd';
 
 export interface DashboardStat {
   title: string;
@@ -7,13 +7,13 @@ export interface DashboardStat {
 }
 
 // One row of counters. The tones only mark an urgent number, the access rules stay on the server.
+// The counters are placed in a grid: every card of a row has the same height and the row keeps
+// a single card from staying alone on a wide screen.
 export function StatCards({ items }: { items: DashboardStat[] }) {
-  return <Row gutter={[16, 16]}>
-    {items.map(item => <Col xs={12} sm={8} md={6} xl={4} key={item.title}>
-      <Card size="small">
-        <Statistic title={item.title} value={item.value}
-          styles={{ content: item.tone === 'danger' ? { color: '#cf1322' } : item.tone === 'warning' ? { color: '#d46b08' } : undefined }} />
-      </Card>
-    </Col>)}
-  </Row>;
+  return <div className="dashboard-stats">
+    {items.map(item => <Card size="small" key={item.title}>
+      <Statistic title={item.title} value={item.value}
+        styles={{ content: item.tone === 'danger' ? { color: '#cf1322' } : item.tone === 'warning' ? { color: '#d46b08' } : undefined }} />
+    </Card>)}
+  </div>;
 }

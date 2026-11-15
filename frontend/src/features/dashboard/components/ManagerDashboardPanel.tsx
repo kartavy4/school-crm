@@ -34,7 +34,7 @@ export function ManagerDashboardPanel() {
       </Col>
       <Col xs={24} lg={14}>
         <Card title="Срочные поручения" className="dashboard-card">
-          <WorkItemTable items={data.urgentTasks} empty="Активных поручений нет." />
+          <WorkItemTable items={data.urgentTasks} empty="Активных поручений нет." label="Срочные поручения" />
         </Card>
       </Col>
     </Row>

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { dashboardErrorMessage } from '../api/errors';
 import { useAdminHistory } from '../hooks/useDashboard';
 import { dashboardCalendarDate, dashboardEventLabel, dashboardPriorityLabel, dashboardStatusLabel, type DashboardAuditItem } from '../types';
+import { ScrollableTable } from './ScrollableTable';
 
 function eventText(item: DashboardAuditItem): string {
   const kind = item.kind;
@@ -46,9 +47,11 @@ export function AuditHistoryList() {
         : query.isPending ? <Typography.Text>Загружаем историю…</Typography.Text>
           : <>
             <Typography.Text type="secondary">События всех заявок и поручений, назначенных вам.</Typography.Text>
-            <Table<DashboardAuditItem> size="small" rowKey={item => `${item.kind}-${item.eventId}`}
-              columns={columns} dataSource={query.data.items} pagination={false} scroll={{ x: 820 }}
-              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Записанных событий пока нет." /> }} />
+            <ScrollableTable label="История значимых действий">
+              <Table<DashboardAuditItem> size="small" rowKey={item => `${item.kind}-${item.eventId}`}
+                columns={columns} dataSource={query.data.items} pagination={false} scroll={{ x: 820 }}
+                locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Записанных событий пока нет." /> }} />
+            </ScrollableTable>
             <Pagination aria-label="Страницы истории действий" current={params.page} pageSize={params.pageSize}
               total={query.data.totalCount} responsive
               onChange={(page, pageSize) => setParams(current => ({ page: pageSize !== current.pageSize ? 1 : page, pageSize }))} />

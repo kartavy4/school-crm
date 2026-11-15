@@ -114,6 +114,21 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
 .ticket-file-input { max-width: 100%; min-width: 0; }
 .ticket-attachment { overflow-wrap: anywhere; }
 
+/* Панель работы: карточка задаёт ширину своему содержимому, а не содержимое — карточке.
+   Ant Space — inline-flex: без явной ширины он измеряется по содержимому (ширине таблицы),
+   поэтому вертикальный стек внутри карточки выходил за её границы и за границы страницы. */
+.dashboard-card .ant-card-body, .dashboard-card .ant-space-item { min-width: 0; }
+.dashboard-card .ant-space-vertical { width: 100%; max-width: 100%; }
+/* Длинные названия, номера и имена без пробелов переносятся внутри ячейки и не растягивают таблицу.
+   Селектор длиннее правила Ant Design, иначе правило библиотеки перебивает перенос. */
+.dashboard-card .ant-table-wrapper .ant-table-cell { overflow-wrap: anywhere; }
+/* Счётчики панели: равная высота карточек в строке и равномерное заполнение строки. */
+.dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; }
+.dashboard-stats .ant-card, .dashboard-stats .ant-statistic-title { min-width: 0; overflow-wrap: anywhere; }
+/* Широкая таблица прокручивается внутри карточки; область прокрутки доступна с клавиатуры. */
+.dashboard-table-scroll { max-width: 100%; overflow-x: auto; }
+.dashboard-table-scroll:focus-visible { outline: 2px solid #175cd3; outline-offset: 3px; }
+
 .tasks-page { min-width: 0; max-width: 100%; }
 .task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tasks-page .ant-typography { overflow-wrap: anywhere; }
