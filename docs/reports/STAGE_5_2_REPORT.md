@@ -11,7 +11,7 @@
 > `main` выполнена — delivery commit `ce604cf69d9dae68f2a6f6480bf65a9fb9f10b9d`.
 > Ручная проверка владельцем не выполнялась и по §16.1 не требуется. Завершена итерация 5.2;
 > Stage 5 целиком не завершён, 5.3 не начат и не разрешён.
-> Подробности review — [docs/STAGE_5_2_REVIEW.md](STAGE_5_2_REVIEW.md), доставка и публикация —
+> Подробности review — [docs/reports/STAGE_5_2_REVIEW.md](STAGE_5_2_REVIEW.md), доставка и публикация —
 > PROJECT_STATE §33.
 
 > **Последующее изменение правила (14.11.2026).** Владелец изменил рабочий процесс: ручная
@@ -202,48 +202,48 @@ Commit/push/reset/clean/checkout/смена ветки не выполнялис
 
 **Backend, EF и конфигурация:**
 
-- [.env.example](../.env.example)
-- [backend/Dockerfile](../backend/Dockerfile)
-- [backend/src/SchoolCRM.Api/Program.cs](../backend/src/SchoolCRM.Api/Program.cs)
-- [backend/src/SchoolCRM.Api/Tasks/WorkTaskEndpoints.cs](../backend/src/SchoolCRM.Api/Tasks/WorkTaskEndpoints.cs)
-- [backend/src/SchoolCRM.Api/appsettings.json](../backend/src/SchoolCRM.Api/appsettings.json)
-- [backend/src/SchoolCRM.Application/Tasks/SchoolCalendar.cs](../backend/src/SchoolCRM.Application/Tasks/SchoolCalendar.cs)
-- [backend/src/SchoolCRM.Application/Tasks/WorkTaskContracts.cs](../backend/src/SchoolCRM.Application/Tasks/WorkTaskContracts.cs)
-- [backend/src/SchoolCRM.Domain/Tasks/WorkTask.cs](../backend/src/SchoolCRM.Domain/Tasks/WorkTask.cs)
-- [backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/WorkTaskConfiguration.cs](../backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/WorkTaskConfiguration.cs)
-- [backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs](../backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs)
-- [backend/src/SchoolCRM.Infrastructure/SchoolCRM.Infrastructure.csproj](../backend/src/SchoolCRM.Infrastructure/SchoolCRM.Infrastructure.csproj)
-- [backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskSchedule.cs](../backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskSchedule.cs)
-- [backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskService.cs](../backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskService.cs)
-- [docker-compose.yml](../docker-compose.yml)
+- [.env.example](../../.env.example)
+- [backend/Dockerfile](../../backend/Dockerfile)
+- [backend/src/SchoolCRM.Api/Program.cs](../../backend/src/SchoolCRM.Api/Program.cs)
+- [backend/src/SchoolCRM.Api/Tasks/WorkTaskEndpoints.cs](../../backend/src/SchoolCRM.Api/Tasks/WorkTaskEndpoints.cs)
+- [backend/src/SchoolCRM.Api/appsettings.json](../../backend/src/SchoolCRM.Api/appsettings.json)
+- [backend/src/SchoolCRM.Application/Tasks/SchoolCalendar.cs](../../backend/src/SchoolCRM.Application/Tasks/SchoolCalendar.cs)
+- [backend/src/SchoolCRM.Application/Tasks/WorkTaskContracts.cs](../../backend/src/SchoolCRM.Application/Tasks/WorkTaskContracts.cs)
+- [backend/src/SchoolCRM.Domain/Tasks/WorkTask.cs](../../backend/src/SchoolCRM.Domain/Tasks/WorkTask.cs)
+- [backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/WorkTaskConfiguration.cs](../../backend/src/SchoolCRM.Infrastructure/Persistence/Configurations/WorkTaskConfiguration.cs)
+- [backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs](../../backend/src/SchoolCRM.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs)
+- [backend/src/SchoolCRM.Infrastructure/SchoolCRM.Infrastructure.csproj](../../backend/src/SchoolCRM.Infrastructure/SchoolCRM.Infrastructure.csproj)
+- [backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskSchedule.cs](../../backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskSchedule.cs)
+- [backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskService.cs](../../backend/src/SchoolCRM.Infrastructure/Tasks/WorkTaskService.cs)
+- [docker-compose.yml](../../docker-compose.yml)
 
 **React и зависимости:**
 
-- [frontend/package-lock.json](../frontend/package-lock.json)
-- [frontend/src/features/tasks/api/errors.ts](../frontend/src/features/tasks/api/errors.ts)
-- [frontend/src/features/tasks/api/workTasks.ts](../frontend/src/features/tasks/api/workTasks.ts)
-- [frontend/src/features/tasks/components/WorkTaskDetails.tsx](../frontend/src/features/tasks/components/WorkTaskDetails.tsx)
-- [frontend/src/features/tasks/components/WorkTasksPage.tsx](../frontend/src/features/tasks/components/WorkTasksPage.tsx)
-- [frontend/src/features/tasks/hooks/useWorkTasks.ts](../frontend/src/features/tasks/hooks/useWorkTasks.ts)
-- [frontend/src/features/tasks/types.ts](../frontend/src/features/tasks/types.ts)
-- [frontend/src/styles.css](../frontend/src/styles.css)
+- [frontend/package-lock.json](../../frontend/package-lock.json)
+- [frontend/src/features/tasks/api/errors.ts](../../frontend/src/features/tasks/api/errors.ts)
+- [frontend/src/features/tasks/api/workTasks.ts](../../frontend/src/features/tasks/api/workTasks.ts)
+- [frontend/src/features/tasks/components/WorkTaskDetails.tsx](../../frontend/src/features/tasks/components/WorkTaskDetails.tsx)
+- [frontend/src/features/tasks/components/WorkTasksPage.tsx](../../frontend/src/features/tasks/components/WorkTasksPage.tsx)
+- [frontend/src/features/tasks/hooks/useWorkTasks.ts](../../frontend/src/features/tasks/hooks/useWorkTasks.ts)
+- [frontend/src/features/tasks/types.ts](../../frontend/src/features/tasks/types.ts)
+- [frontend/src/styles.css](../../frontend/src/styles.css)
 
 **Проверки:**
 
-- [backend/tests/SchoolCRM.IntegrationTests/WorkTaskEndpointTests.cs](../backend/tests/SchoolCRM.IntegrationTests/WorkTaskEndpointTests.cs)
-- [backend/tests/SchoolCRM.IntegrationTests/WorkTaskExecutionEndpointTests.cs](../backend/tests/SchoolCRM.IntegrationTests/WorkTaskExecutionEndpointTests.cs)
-- [backend/tests/SchoolCRM.UnitTests/WorkTaskExecutionTests.cs](../backend/tests/SchoolCRM.UnitTests/WorkTaskExecutionTests.cs)
-- [frontend/src/features/tasks/api/workTasks.test.ts](../frontend/src/features/tasks/api/workTasks.test.ts)
-- [frontend/src/features/tasks/components/WorkTaskExecution.test.tsx](../frontend/src/features/tasks/components/WorkTaskExecution.test.tsx)
-- [frontend/src/test/workTasksServer.ts](../frontend/src/test/workTasksServer.ts)
-- [scripts/smoke-work-task-execution.mjs](../scripts/smoke-work-task-execution.mjs)
+- [backend/tests/SchoolCRM.IntegrationTests/WorkTaskEndpointTests.cs](../../backend/tests/SchoolCRM.IntegrationTests/WorkTaskEndpointTests.cs)
+- [backend/tests/SchoolCRM.IntegrationTests/WorkTaskExecutionEndpointTests.cs](../../backend/tests/SchoolCRM.IntegrationTests/WorkTaskExecutionEndpointTests.cs)
+- [backend/tests/SchoolCRM.UnitTests/WorkTaskExecutionTests.cs](../../backend/tests/SchoolCRM.UnitTests/WorkTaskExecutionTests.cs)
+- [frontend/src/features/tasks/api/workTasks.test.ts](../../frontend/src/features/tasks/api/workTasks.test.ts)
+- [frontend/src/features/tasks/components/WorkTaskExecution.test.tsx](../../frontend/src/features/tasks/components/WorkTaskExecution.test.tsx)
+- [frontend/src/test/workTasksServer.ts](../../frontend/src/test/workTasksServer.ts)
+- [scripts/smoke-work-task-execution.mjs](../../scripts/smoke-work-task-execution.mjs)
 
 **Документация:**
 
-- [ARCHITECTURE.md](../ARCHITECTURE.md)
-- [CHATGPT_HANDOFF.md](../CHATGPT_HANDOFF.md)
-- [NEXT_STEPS.md](../NEXT_STEPS.md)
-- [PROJECT_STATE.md](../PROJECT_STATE.md)
-- [README.md](../README.md)
-- [ROADMAP.md](../ROADMAP.md)
-- [docs/STAGE_5_2_REPORT.md](../docs/STAGE_5_2_REPORT.md)
+- [ARCHITECTURE.md](../project/ARCHITECTURE.md)
+- [CHATGPT_HANDOFF.md](../project/CHATGPT_HANDOFF.md)
+- [NEXT_STEPS.md](../project/NEXT_STEPS.md)
+- [PROJECT_STATE.md](../project/PROJECT_STATE.md)
+- [README.md](../../README.md)
+- [ROADMAP.md](../project/ROADMAP.md)
+- [docs/reports/STAGE_5_2_REPORT.md](STAGE_5_2_REPORT.md)

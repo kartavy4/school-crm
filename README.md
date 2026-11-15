@@ -2,11 +2,30 @@
 
 SchoolCRM — локальная система для IT-заявок, учёта оборудования и поручений руководителя.
 
-Работа в OpenCode: [роли архитектора и MiniMax-разработчика, делегирование и review](docs/OPENCODE_WORKFLOW.md).
+Работа в OpenCode: [роли архитектора и MiniMax-разработчика, делегирование и review](docs/development/OPENCODE_WORKFLOW.md).
 По умолчанию основной объём работы (исследование, код, тесты, документация, а после
 независимого review — точечный commit/push и локальная доставка на 8080) выполняет прямой
 MiniMax-разработчик; архитектор отвечает за scope, архитектуру, независимую проверку actual diff
 и разрешение доставки (AGENTS.md §2.1). Тесты, security и gates §16.1 при этом не ослабляются.
+
+## Документация проекта
+
+В корне репозитория: [AGENTS.md](AGENTS.md) — постоянные инструкции и правила работы;
+этот [README.md](README.md) — запуск, API, проверки и история этапов.
+
+Проектные документы — в `docs/project/`:
+
+- [docs/project/REQUIREMENTS.md](docs/project/REQUIREMENTS.md) — требования и границы продукта.
+- [docs/project/ARCHITECTURE.md](docs/project/ARCHITECTURE.md) — техническая архитектура и структура репозитория.
+- [docs/project/ROADMAP.md](docs/project/ROADMAP.md) — этапы разработки и их фактический статус.
+- [docs/project/PROJECT_STATE.md](docs/project/PROJECT_STATE.md) — что реализовано, что проверено, что не завершено.
+- [docs/project/NEXT_STEPS.md](docs/project/NEXT_STEPS.md) — ближайшие задачи и ограничения.
+- [docs/project/CHATGPT_HANDOFF.md](docs/project/CHATGPT_HANDOFF.md) — передача контекста между чатами ChatGPT.
+
+Отчёты этапов и результаты независимых review — в [docs/reports/](docs/reports/).
+Инструкции разработки — в [docs/development/](docs/development/), в частности
+[docs/development/OPENCODE_WORKFLOW.md](docs/development/OPENCODE_WORKFLOW.md) — роли архитектора
+и MiniMax-разработчика, делегирование и review.
 
 **Foundation:** принят владельцем и загружен на GitHub.
 **Stage 2.1:** Backend Authentication принят владельцем.
@@ -59,11 +78,11 @@ IT-заявки, комментарии, история и вложения ре
 ранее. Stage 5.3 реализован MiniMax и независимо проверен: **309 unit / 264 PostgreSQL integration /
 419 frontend tests**, все passed без пропусков; HTTP suites 5.1–5.3 и общий smoke прошли.
 Review без блокирующих замечаний, доставка на localhost и публикация в `main` завершены по
-AGENTS §16.1, feature commit `1fcdb4d`. [Отчёт](docs/STAGE_5_3_REPORT.md) и [проверки](docs/STAGE_5_3_REVIEW.md).
+AGENTS §16.1, feature commit `1fcdb4d`. [Отчёт](docs/reports/STAGE_5_3_REPORT.md) и [проверки](docs/reports/STAGE_5_3_REVIEW.md).
 Ручная проверка владельцем необязательна и не выполнялась. **Stage 6 проверен, независимо
 reviewed архитектором, доставлен на localhost и опубликован** (15.11.2026): **323 unit + 286 PostgreSQL
 integration + 441 frontend tests**, все passed без пропусков; HTTP suites и общий smoke прошли.
-Детали — [отчёт этапа](docs/STAGE_6_REPORT.md) и PROJECT_STATE §39.
+Детали — [отчёт этапа](docs/reports/STAGE_6_REPORT.md) и PROJECT_STATE §39.
 
 **[Поручения на localhost:8080](http://localhost:8080/tasks) работают на Stage 5.3.** API и Caddy
 обновлены 14.11.2026 из текущих образов. Схема — **11 миграций**, последняя
@@ -1512,7 +1531,7 @@ Checklist владельца:
 ## Базовые поручения — Stage 5.1
 
 **Implemented / Pending Independent Code Review,28.10.2026.** Полный отчёт/файлы/проверки/ограничения:
-[docs/STAGE_5_1_REPORT.md](docs/STAGE_5_1_REPORT.md), PROJECT_STATE §26.
+[docs/reports/STAGE_5_1_REPORT.md](docs/reports/STAGE_5_1_REPORT.md), PROJECT_STATE §26.
 
 | Endpoint | Разрешения и результат |
 |---|---|
@@ -1650,9 +1669,9 @@ node scripts/smoke-work-task-execution.mjs
 Первый smoke подготавливает роли и поручения для второго. Если другие проверки входа исчерпали
 лимит на IP, дождитесь окончания минутного окна. Для остановки временного проекта нажмите Ctrl+C
 в первом терминале. Миграция рабочей БД для 5.2 не нужна. См.
-[результаты, ограничения и ручной checklist](docs/STAGE_5_2_REPORT.md).
+[результаты, ограничения и ручной checklist](docs/reports/STAGE_5_2_REPORT.md).
 Результаты независимого code review от 14.11.2026 (блокирующих замечаний нет; проверки и
-ограничения) — [docs/STAGE_5_2_REVIEW.md](docs/STAGE_5_2_REVIEW.md), PROJECT_STATE §32.
+ограничения) — [docs/reports/STAGE_5_2_REVIEW.md](docs/reports/STAGE_5_2_REVIEW.md), PROJECT_STATE §32.
 
 ## Контроль руководителя — Stage 5.3
 
@@ -1660,8 +1679,8 @@ Stage 5.3 добавляет изменение приоритета, кален
 создавшим поручение Manager, отмену активного поручения, комментарии и типизированную историю.
 Назначенный Admin не получает manager-права. Комментарии и история видимы автору-Manager и
 текущему назначенному Admin; после переназначения прежний исполнитель теряет доступ.
-Полные контракты и ограничения — [технический отчёт](docs/STAGE_5_3_REPORT.md), фактические
-проверки и оставшиеся gates — [независимый review](docs/STAGE_5_3_REVIEW.md).
+Полные контракты и ограничения — [технический отчёт](docs/reports/STAGE_5_3_REPORT.md), фактические
+проверки и оставшиеся gates — [независимый review](docs/reports/STAGE_5_3_REVIEW.md).
 
 **Основной localhost:8080 обновлён до 5.3.** Миграция
 `20261114055509_TaskCommentsAndHistory` применена к основной БД: она создаёт только
@@ -1737,3 +1756,61 @@ export SCHOOLCRM_URL=http://localhost:18083
 export SCHOOLCRM_TEST_CREDENTIALS='/путь/из/вывода/credentials.json'
 node scripts/smoke-dashboard.mjs
 ```
+
+## Проверка доступа и безопасности — Stage 7
+
+### Матрица ролей и доступа к записям
+
+Проверка выполняется только на backend. Скрытие элементов интерфейса механизмом безопасности
+не является. «Чужой» — запись, созданная или назначенная другому сотруднику.
+
+| Область | Teacher | Manager | Admin | Teacher+Manager | Ограничение на уровне записи |
+|---|---|---|---|---|---|
+| `GET /api/tickets`, `GET /api/tickets/{id}` | свои | — | все | свои | У Teacher список и карточка содержат только собственные заявки; чужая запись выглядит как отсутствующая (404) |
+| `POST /api/tickets` | да | — | — | да | Автор, номер, статус и приоритет назначает сервер; кабинет и оборудование необязательны |
+| `GET/POST /api/tickets/{id}/comments`, `GET /api/tickets/{id}/history` | свои | — | все | свои | Комментарий и историю чужой заявки получить нельзя (404) |
+| `GET/POST /api/tickets/{id}/attachments`, скачивание | свои | — | все | свои | Вложение скачивается только после проверки родительской заявки; вложение чужой заявки недоступно (404) |
+| `PUT /api/tickets/{id}/status|priority|assignee` | — | — | да | — | Только Admin; приоритет и срок поручения руководителя Admin менять не может |
+| `GET/POST /api/work-tasks`, `GET /api/work-tasks/{id}` | — | созданные | назначенные | созданные и назначенные | Поручение видно только его создателю (Manager) или назначенному исполнителю (Admin) |
+| `PUT /api/work-tasks/{id}/status` | — | — | да | — | Только назначенный Admin; приоритет, срок и исполнитель меняет только создатель-Manager |
+| `PUT /api/work-tasks/{id}/management`, `POST /api/work-tasks/{id}/cancel` | — | свои | — | свои | Manager управляет только созданными им поручениями; Admin без роли Manager получает 403 |
+| `GET /api/equipment`, `GET /api/equipment/{id}` | да | да | да | да | Чтение доступно любому сотруднику; запись только Admin |
+| `POST/PUT/DELETE /api/equipment`, `/maintenance` | — | — | да | — | Оборудование с историей обслуживания не удаляется (409) |
+| `GET/POST/PUT /api/classrooms` | чтение | чтение | чтение и запись | чтение | Запись только Admin; номер уникален, гонка даёт 409 |
+| `GET /api/users`, `POST/PUT /api/users` | — | — | да | — | Учётная запись Admin защищена от любых изменений; роли выдаёт только Admin |
+| `GET /api/dashboard/admin*` | — | — | да | — | Только заявки школы и поручения, назначенные текущему Admin |
+| `GET /api/dashboard/manager` | — | да | — | да | Только собственные поручения |
+| `GET /api/dashboard/teacher` | да | — | — | да | Только собственные заявки; дополнительная роль область не расширяет |
+
+Дополнительно действуют общие правила: изменяющие запросы требуют свежий CSRF-токен,
+связанный с текущей сессией; чужой или просроченный токен даёт 400; при смене ролей, сбросе
+пароля, отключении учётной записи и смене пароля прежние cookies отзываются; сессия не хранится
+в localStorage; ответы чувствительных разделов — `Cache-Control: no-store`.
+
+### Скрипты проверки Stage 7
+
+Все скрипты используют только Node и Docker, работают с вымышленными данными в отдельных
+одноразовых окружениях и не обращаются к рабочей БД, ключам и пользователям.
+
+```bash
+node scripts/migration-concurrency-check.mjs   # параллельные миграции и код возврата при ошибке
+node scripts/backup-restore-check.mjs           # защищённая копия и проверенное восстановление
+node scripts/offline-runtime-check.mjs          # работа без внешнего интернета и гигиена логов
+```
+
+Подробности резервного копирования и восстановления — [docs/development/BACKUP_RESTORE.md](docs/development/BACKUP_RESTORE.md).
+
+`offline-runtime-check.mjs` поднимает production-образы API и web во внутренней сети Docker
+без опубликованных портов и без внешнего маршрута, проверяет вход по HTTPS с эфемерным
+сертификатом Caddy, создание и чтение заявки и поручения, сохранность данных после перезапуска
+API, отсутствие внешнего DNS/IPv4/IPv6, запрет обычного HTTP для auth-путей, отказ запуска без
+сертификата Data Protection и отсутствие пароля, строки подключения, CSRF-токена и значения
+сессионной cookie в технических логах.
+
+### Лимит входа и последовательные HTTP-сценарии
+
+Общая политика входа — 20 попыток в минуту на один IP: это защита, а не ошибка. Сценарии
+`scripts/smoke-*.mjs` выполняют несколько входов подряд, поэтому запускайте их по одному
+в разных минутных окнах (достаточно паузы 65 секунд между сценариями) либо на разных
+адресах/контекстах. Лимит не отключается и не увеличивается: при его срабатывании сценарий
+завершается с кодом 429.

@@ -19,7 +19,24 @@ public static class IdentityCommands
         var token = app.Lifetime.ApplicationStopping;
         if (migrate)
         {
-            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync(token);
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            try
+            {
+                // The advisory lock keeps two operators or two containers from applying the same migration twice.
+                await DatabaseMigrationLock.MigrateAsync(database, token, app.Logger);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // Safe operator error: the exception type only, without connection details, secrets or stack traces.
+                app.Logger.LogError("Database migration failed ({ExceptionType}). Already applied migrations stay applied. Resolve the cause and repeat the command.",
+                    exception.GetType().Name);
+                Environment.ExitCode = 1;
+                return true;
+            }
             app.Logger.LogInformation("Database migrations applied by explicit command");
             return true;
         }

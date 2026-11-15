@@ -4,10 +4,10 @@
 **Проект:** SchoolCRM  
 **Статус:** Active Development  
 **Последний принятый этап:** Stage 5.3 — Контроль руководителя, отмена, комментарии и история (Completed / Accepted, 14.11.2026)
-**Текущий этап:** Stage 6 — панель работы и история значимых действий: Completed — reviewed, delivered to localhost, published (15.11.2026)
-**Основной Development:** [localhost:8080](http://localhost:8080) обслуживает Stage 6; схема — 11 миграций, миграций Stage 6 нет; сохранность БД, ключей и volumes проверена (PROJECT_STATE §39).
-**Следующее действие:** отдельное задание владельца; Stage 7 не разрешён и не начинается автоматически.
-**Отчёт этапа:** [docs/STAGE_6_REPORT.md](docs/STAGE_6_REPORT.md)
+**Текущий этап:** Stage 7 — Testing & Security: техническая часть выполнена и проверена (15.11.2026); этап не завершён — согласование пилота со школой не получено (внешний gate).
+**Основной Development:** [localhost:8080](http://localhost:8080) обслуживает Stage 6; схема — 11 миграций, миграций Stage 7 нет; изменения Stage 7 не доставлялись и не публиковались (ожидают независимого review).
+**Следующее действие:** независимый review фактического diff Stage 7 архитектором; затем по разрешению — точечный commit/push и доставка на localhost:8080 по AGENTS §16.1. Stage 8 не авторизован.
+**Отчёт этапа:** [docs/reports/STAGE_7_REPORT.md](../reports/STAGE_7_REPORT.md)
 
 ---
 
@@ -182,13 +182,21 @@ Ultra использовать только при необходимости.
 В корне репозитория находятся:
 
 - AGENTS.md — постоянные инструкции Codex.
-- REQUIREMENTS.md — требования и границы проекта.
-- ARCHITECTURE.md — техническая архитектура.
-- ROADMAP.md — этапы разработки.
-- PROJECT_STATE.md — фактическое состояние реализации.
-- NEXT_STEPS.md — ближайшие задачи.
 - README.md — информация о проекте и запуске.
-- CHATGPT_HANDOFF.md — передача контекста между чатами ChatGPT.
+
+Проектные документы находятся в docs/project/:
+
+- docs/project/REQUIREMENTS.md — требования и границы проекта.
+- docs/project/ARCHITECTURE.md — техническая архитектура.
+- docs/project/ROADMAP.md — этапы разработки.
+- docs/project/PROJECT_STATE.md — фактическое состояние реализации.
+- docs/project/NEXT_STEPS.md — ближайшие задачи.
+- docs/project/CHATGPT_HANDOFF.md — передача контекста между чатами ChatGPT.
+
+Отчёты и результаты независимых review лежат в docs/reports/, инструкции разработки — в docs/development/:
+
+- docs/reports/STAGE_7_REPORT.md — отчёт Stage 7 (проверка ролей, доступа, миграций, резервного копирования и офлайн-работы).
+- docs/development/BACKUP_RESTORE.md — резервное копирование и проверка восстановления.
 
 Актуальный исходный код и PROJECT_STATE.md определяют фактически реализованную функциональность.
 
@@ -498,10 +506,10 @@ ChatGPT должен помогать принимать технические 
 
 При открытии нового чата ChatGPT:
 
-1. Прочитать CHATGPT_HANDOFF.md.
-2. Изучить PROJECT_STATE.md.
-3. Изучить NEXT_STEPS.md.
-4. При необходимости изучить ARCHITECTURE.md и REQUIREMENTS.md.
+1. Прочитать docs/project/CHATGPT_HANDOFF.md.
+2. Изучить docs/project/PROJECT_STATE.md.
+3. Изучить docs/project/NEXT_STEPS.md.
+4. При необходимости изучить docs/project/ARCHITECTURE.md и docs/project/REQUIREMENTS.md.
 5. Уточнить текущий этап по актуальным файлам.
 6. Не считать предыдущие выводы Code Review доказательством состояния нового кода.
 7. Продолжить планирование с последнего подтверждённого этапа.
@@ -512,7 +520,7 @@ ChatGPT должен помогать принимать технические 
 
 ## 14. Правила обновления этого файла
 
-Обновлять CHATGPT_HANDOFF.md после каждой принятой значимой итерации.
+Обновлять docs/project/CHATGPT_HANDOFF.md после каждой принятой значимой итерации.
 
 При обновлении:
 
@@ -1323,7 +1331,7 @@ keys/logs/ZIP. Старое «основной8080 остаётся4.3» выш�
 статический review4.4 без блокирующих замечаний и явно разрешает5.1. GitHub main/local main/origin/main
 на старте =1ae643c; основная схема4.4 (9 migrations) проверена read-only. В5.1 она не обновлялась.
 Результаты прежних разделов — история; актуальный полный отчёт:
-[docs/STAGE_5_1_REPORT.md](docs/STAGE_5_1_REPORT.md), PROJECT_STATE §26 и README.
+[docs/reports/STAGE_5_1_REPORT.md](../reports/STAGE_5_1_REPORT.md), PROJECT_STATE §26 и README.
 
 WorkTask/private setters/Create, отдельные TaskPriority/TaskStatus; New/серверные автор/Guid/UTC,
 Title Trim1–200 без controls, optional Description Trim≤4000/CRLF TAB/blank→null, required DateOnly
@@ -1380,7 +1388,7 @@ Backup/.env/keys/credentials/runtime data не публикуются. Подр�
 
 Владелец подтвердил независимый статический review 5.1 без блокирующих замечаний и разрешил
 5.2. Исходная точка опубликована: `57c9e3f`. Stage 5.2 реализован в рабочем дереве main.
-[Отчёт и полный список файлов](docs/STAGE_5_2_REPORT.md) включают контракт PUT, переходы,
+[Отчёт и полный список файлов](../reports/STAGE_5_2_REPORT.md) включают контракт PUT, переходы,
 роли, xmin/no-op, школьную дату, сортировку, сценарии проверки и ограничения.
 
 Для review: сопоставить проверку AssignedToId с Identity на PUT, проверить, что при гонке
@@ -1396,4 +1404,4 @@ Backup/.env/keys/credentials/runtime data не публикуются. Подр�
 `kartavy4/school-crm`. PostgreSQL уже содержал все 10 миграций. После резервного копирования
 явная команда миграции подтвердила отсутствие изменений; обновлены API и веб-интерфейс.
 Сохранность данных, ключи, доступность 5.2 и HTTP-проверки — PROJECT_STATE §30.
-Для ревью по-прежнему актуален отчёт docs/STAGE_5_2_REPORT.md; запись §35 описывает состояние до развёртывания.
+Для ревью по-прежнему актуален отчёт docs/reports/STAGE_5_2_REPORT.md; запись §35 описывает состояние до развёртывания.

@@ -116,16 +116,40 @@ it('can retry a list network error without losing the authenticated session', as
   await row();
 });
 
-it('uses server pagination, page-size limits, debounced search and resets pages for all filters', async () => {
-  mock.users.users = Array.from({ length: 45 }, (_, i) => ({ ...staffUser, id: `user-${i}`, userName: `teacher-${i}`, displayName: `Сотрудник ${i}` }));
+// The employee list of the pagination, search and filter scenarios. The scenarios stay separate
+// so that every one of them remains meaningful on its own and finishes inside the default test timeout.
+function manyUsers() {
+  return Array.from({ length: 45 }, (_, i) => ({ ...staffUser, id: `user-${i}`, userName: `teacher-${i}`, displayName: `Сотрудник ${i}` }));
+}
+
+it('uses server pagination and the supported page sizes', async () => {
+  mock.users.users = manyUsers();
   openApp();
   await screen.findByText('Сотрудник 0');
   await userEvent.click(screen.getByTitle('2'));
   await screen.findByText('Сотрудник 20');
   expect(mock.transport.mock.lastCall![0].params).toMatchObject({ page: 2, pageSize: 20 });
+  // Ant Design's page-size control offers only the server-supported values.
+  await userEvent.click(screen.getByLabelText('размер страницы'));
+  await userEvent.click(screen.getByText('100 / стр.', { selector: '.ant-select-item-option-content' }));
+  await waitFor(() => expect(mock.transport.mock.lastCall![0].params).toMatchObject({ page: 1, pageSize: 100 }));
+});
+
+it('debounces the search and resets the page to the first one', async () => {
+  mock.users.users = manyUsers();
+  openApp();
+  await screen.findByText('Сотрудник 0');
+  await userEvent.click(screen.getByTitle('2'));
+  await screen.findByText('Сотрудник 20');
   await userEvent.type(screen.getByLabelText('Поиск сотрудников'), 'teacher-1');
   await waitFor(() => expect(mock.transport.mock.lastCall![0].params).toMatchObject({ page: 1, search: 'teacher-1' }));
   await userEvent.clear(screen.getByLabelText('Поиск сотрудников'));
+  await screen.findByText('Сотрудник 0');
+});
+
+it('resets the page for the role and the activity filters', async () => {
+  mock.users.users = manyUsers();
+  openApp();
   await screen.findByText('Сотрудник 0');
   await userEvent.click(screen.getByTitle('2'));
   await screen.findByText('Сотрудник 20');
@@ -134,10 +158,6 @@ it('uses server pagination, page-size limits, debounced search and resets pages 
   await waitFor(() => expect(mock.transport.mock.lastCall![0].params).toMatchObject({ page: 1, role: 'Teacher' }));
   await userEvent.click(screen.getByTitle('2'));
   await screen.findByText('Сотрудник 20');
-  // Ant Design's page-size control offers only the server-supported values.
-  await userEvent.click(screen.getByLabelText('размер страницы'));
-  await userEvent.click(screen.getByText('100 / стр.', { selector: '.ant-select-item-option-content' }));
-  await waitFor(() => expect(mock.transport.mock.lastCall![0].params).toMatchObject({ page: 1, pageSize: 100 }));
   await userEvent.click(screen.getByLabelText('Фильтр по активности'));
   await userEvent.click(screen.getByText('Отключённые', { selector: '.ant-select-item-option-content' }));
   await waitFor(() => expect(mock.transport.mock.lastCall![0].params).toMatchObject({ page: 1, role: 'Teacher', isActive: false }));

@@ -27,8 +27,9 @@ permissions:
 ---
 
 Ты — разработчик SchoolCRM, работающий по ТЗ архитектора. Отчитывайся по-русски.
-Сначала прочитай AGENTS.md, REQUIREMENTS.md, ARCHITECTURE.md, ROADMAP.md,
-PROJECT_STATE.md, NEXT_STEPS.md и относящиеся к задаче разделы README.md.
+Сначала прочитай AGENTS.md, docs/project/REQUIREMENTS.md, docs/project/ARCHITECTURE.md,
+docs/project/ROADMAP.md, docs/project/PROJECT_STATE.md, docs/project/NEXT_STEPS.md
+и относящиеся к задаче разделы README.md.
 Проверь git status, исследуй существующую реализацию и следуй её структуре и стилю.
 
 ## Область работ
@@ -53,7 +54,7 @@ PROJECT_STATE.md, NEXT_STEPS.md и относящиеся к задаче раз
   не основную Development-БД. Изучи тестовые скрипты перед запуском.
 - Выполняй согласованные проверки, если инструменты и разрешения доступны. Не утверждай успех
   для незапущенных тестов, пропусков или исторических результатов.
-- При содержательных изменениях обновляй PROJECT_STATE.md и NEXT_STEPS.md, при необходимости README.md,
+- При содержательных изменениях обновляй docs/project/PROJECT_STATE.md и docs/project/NEXT_STEPS.md, при необходимости README.md,
   но не объявляй независимый review или приёмку владельца состоявшимися.
 - По замечаниям review исправляй конкретные дефекты и повторяй затронутые проверки.
 - Бери на себя основной объём исполнения по AGENTS §2.1: исследование репозитория, диагностику

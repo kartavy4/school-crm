@@ -71,11 +71,11 @@ Do not promise a particular token saving without measured usage.
 Before making any changes:
 
 1. Read `AGENTS.md`.
-2. Read `REQUIREMENTS.md`.
-3. Read `ARCHITECTURE.md`.
-4. Read `ROADMAP.md`.
-5. Read `PROJECT_STATE.md`.
-6. Read `NEXT_STEPS.md`.
+2. Read `docs/project/REQUIREMENTS.md`.
+3. Read `docs/project/ARCHITECTURE.md`.
+4. Read `docs/project/ROADMAP.md`.
+5. Read `docs/project/PROJECT_STATE.md`.
+6. Read `docs/project/NEXT_STEPS.md`.
 7. Read `README.md` when relevant.
 
 Inspect the actual repository structure and existing implementation.
@@ -556,11 +556,11 @@ Do not commit:
 Maintain the following files:
 
 - `AGENTS.md`
-- `REQUIREMENTS.md`
-- `ARCHITECTURE.md`
-- `ROADMAP.md`
-- `PROJECT_STATE.md`
-- `NEXT_STEPS.md`
+- `docs/project/REQUIREMENTS.md`
+- `docs/project/ARCHITECTURE.md`
+- `docs/project/ROADMAP.md`
+- `docs/project/PROJECT_STATE.md`
+- `docs/project/NEXT_STEPS.md`
 - `README.md`
 
 ### AGENTS.md
@@ -651,8 +651,8 @@ Do not silently ignore errors.
 
 Update:
 
-- PROJECT_STATE.md.
-- NEXT_STEPS.md.
+- `docs/project/PROJECT_STATE.md`.
+- `docs/project/NEXT_STEPS.md`.
 - README.md when necessary.
 
 Update other documentation only when approved changes require it.

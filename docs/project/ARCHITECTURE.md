@@ -97,19 +97,25 @@ schoolcrm/
 |       +-- types/
 |
 +-- docs/
+|   +-- project/
+|   |   +-- REQUIREMENTS.md
+|   |   +-- ARCHITECTURE.md
+|   |   +-- ROADMAP.md
+|   |   +-- PROJECT_STATE.md
+|   |   +-- NEXT_STEPS.md
+|   |   +-- CHATGPT_HANDOFF.md
+|   +-- reports/
+|   +-- development/
 +-- AGENTS.md
-+-- PROJECT_STATE.md
-+-- ROADMAP.md
-+-- ARCHITECTURE.md
-+-- REQUIREMENTS.md
-+-- NEXT_STEPS.md
 +-- README.md
 +-- docker-compose.yml
 +-- .env.example
 +-- .gitignore
 ```
 
-На данном этапе документация находится в корне репозитория. Перемещение файлов допускается только с обновлением всех ссылок на них.
+В корне остаются README.md и AGENTS.md. Проектные документы находятся в docs/project/,
+отчёты и результаты review — в docs/reports/, инструкции разработки — в docs/development/.
+Перемещение файлов допускается только с обновлением всех ссылок на них.
 
 ## 5. Backend
 
@@ -487,7 +493,7 @@ POST только Manager+CSRF; GET list created/свои Manager либо assig
 Manager lookups assignees/equipment возвращают только необходимые подписи с server search/pages.
 React /tasks и /tasks/:id: список/форма/карточка, Admin read-only, identity-scoped cache/abort/fresh
 CSRF/no POST retry/unknown-outcome warning. Изменения/выполнение/история/комментарии Tasks остаются
-планом5.2/5.3; не реализованы. Полные контракты и проверка — README и docs/STAGE_5_1_REPORT.md.
+планом5.2/5.3; не реализованы. Полные контракты и проверка — README и docs/reports/STAGE_5_1_REPORT.md.
 
 **Дополнение 5.2 (02.11.2026, Implemented / Pending Independent Code Review).**
 `WorkTask.ChangeStatus` контролирует рабочие переходы. Только назначенный Admin вызывает
@@ -499,7 +505,7 @@ SchoolCalendar получает время через TimeProvider и опред
 Список и карточка используют одно выражение просрочки. Фильтры, сортировка и пагинация выполняются
 в SQL. React запрашивает данные при возврате во вкладку; при конфликте или потере ответа требуется
 явное обновление карточки. Новых таблиц, миграций или слоёв нет.
-[Контракты и проверка](docs/STAGE_5_2_REPORT.md).
+[Контракты и проверка](../reports/STAGE_5_2_REPORT.md).
 
 ### 6.5. Dashboard
 
