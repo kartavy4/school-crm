@@ -39,8 +39,8 @@ MiniMax-разработчик; архитектор отвечает за scope
 **Stage 4.1:** Completed / Accepted — независимый Code Review и окончательная приёмка подтверждены владельцем в задании4.2.
 **Stage 4.2:** Completed / Accepted — review и приёмка подтверждены владельцем в задании 4.3; commit `ac603cb`.
 **Stage 4.3:** Completed / Accepted — независимый review, исправление Medium и повторная проверка подтверждены владельцем в задании4.4; commit `abfa666`.
-**Текущий этап:** Stage 6 — панель работы и история значимых действий: Completed — проверено, независимо reviewed, доставлено на localhost и опубликовано (15.11.2026).
-**Предыдущий этап:** Stage 5.3 — контроль руководителя, отмена, комментарии и история: Completed — verified, reviewed, locally delivered and published; manual check optional (14.11.2026).
+**Текущий этап:** Stage 7 — Testing & Security: техническая часть проверена, независимо reviewed, доставлена на localhost и опубликована (15.11.2026); этап не завершён — согласование пилота со школой не получено.
+**Предыдущий этап:** Stage 6 — панель работы и история значимых действий: Completed — проверено, независимо reviewed, доставлено на localhost и опубликовано; manual check optional (15.11.2026).
 
 ## Реализовано
 
@@ -83,6 +83,14 @@ AGENTS §16.1, feature commit `1fcdb4d`. [Отчёт](docs/reports/STAGE_5_3_REP
 reviewed архитектором, доставлен на localhost и опубликован** (15.11.2026): **323 unit + 286 PostgreSQL
 integration + 441 frontend tests**, все passed без пропусков; HTTP suites и общий smoke прошли.
 Детали — [отчёт этапа](docs/reports/STAGE_6_REPORT.md) и PROJECT_STATE §39.
+
+**Stage 7 технически проверен, независимо reviewed архитектором, доставлен на localhost и
+опубликован** (15.11.2026): **323 unit + 294 PostgreSQL integration + 443 frontend tests**,
+все passed без пропусков; HTTP-сценарии, три проверочных скрипта этапа и общий smoke прошли.
+Схема не менялась (11 миграций, `--migrate-database` — подтверждённый no-op), данные, тома и
+ключи сохранены. **Этап не завершён:** согласование допустимых данных и условий пилота со школой
+не получено — система не объявляется готовой к пилоту. Детали — [отчёт этапа](docs/reports/STAGE_7_REPORT.md)
+и PROJECT_STATE §41–§42.
 
 **[Поручения на localhost:8080](http://localhost:8080/tasks) работают на Stage 5.3.** API и Caddy
 обновлены 14.11.2026 из текущих образов. Схема — **11 миграций**, последняя

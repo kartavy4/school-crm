@@ -2,10 +2,10 @@
 
 **Версия:** 2.0
 **Статус проекта:** In Progress
-**Текущий этап:** Stage 6 — панель работы и история действий: Completed — verified, independently reviewed, delivered and published (15.11.2026); manual check optional. Stage 5.3 — контроль руководителя, отмена, комментарии и история: Completed — verified, reviewed, delivered and published; manual check optional (14.11.2026)
+**Текущий этап:** Stage 7 — Testing & Security: техническая часть проверена, independently reviewed, delivered and published (15.11.2026); **этап не завершён** — согласование пилота со школой не получено. Stage 6 — панель работы и история значимых действий: Completed — verified, independently reviewed, delivered and published; manual check optional (15.11.2026)
 **Foundation / Stage 2.1 / Stage 2.2 / Stage 2.3.1:** Completed / Accepted
 **Stage 2.3.1:** Code Review, commit и push подтверждены владельцем в задании 2.3.2
-**Дата:** 14.11.2026 (AGENTS §16.1: доставка и публикация 5.3 выполнены; ручная проверка необязательна)
+**Дата:** 15.11.2026 (AGENTS §16.1: доставка и публикация технической части Stage 7 выполнены; ручная проверка необязательна)
 **Stage 2.3.2:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.1; commit `ff9cf9c`
 
 **Stage 3.1:** Completed / Accepted — независимый review и ручная приёмка подтверждены владельцем в задании 3.2; commit `bc088af`.
@@ -35,7 +35,9 @@ Development и публикация в `main` выполнены по посто
 419 frontend tests и disposable HTTP suites прошли без пропусков. Ошибки первых прогонов и таймауты
 MiniMax сохранены в [docs/reports/STAGE_5_3_REVIEW.md](../reports/STAGE_5_3_REVIEW.md), доставка и публикация — §35.
 Основной localhost и БД обновлены до 6 с проверкой сохранности данных; Stage 6 реализована,
-независимо reviewed, доставлена и опубликована (§38–§39).
+независимо reviewed, доставлена и опубликована (§38–§39). **Stage 7 (техническая часть):
+реализована, проверена, независимо reviewed, доставлена на localhost и опубликована**
+(commits `06c7343`, `cf30a05`; §41–§42); этап не завершён — согласование пилота со школой открыто.
 
 **UI-итерация 15.11.2026 (не этап):** на `/tasks` переключатель «Только просроченные» сделан компактным
 (стандартные 44 px вместо растянутой полосы ~150 px). Поведение фильтра, API, подписи и зависимости
