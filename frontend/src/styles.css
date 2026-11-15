@@ -125,5 +125,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid #175cd3; outline-offs
 .task-filters { display: flex; margin-bottom: 20px; }
 .task-filters label { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
 .task-filters .ant-select { width: 190px; max-width: 100%; }
+/* «Только просроченные»: подпись задаёт ширину колонки, а переключатель остаётся компактным (44 px),
+   как в остальных элементах Ant Design, и не растягивается на всю ширину подписи. */
+.task-filters .task-filter-switch { align-items: flex-start; }
+.task-filters .task-filter-switch .ant-switch { margin-bottom: 5px; }
 .task-status-actions { margin-top: 16px; }
 .tasks-page .ant-card { min-width: 0; }

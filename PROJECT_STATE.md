@@ -36,6 +36,11 @@ Development и публикация в `main` выполнены по посто
 MiniMax сохранены в [docs/STAGE_5_3_REVIEW.md](docs/STAGE_5_3_REVIEW.md), доставка и публикация — §35.
 Основной localhost и БД обновлены до 5.3 с проверкой сохранности данных; следующая Stage 6 не разрешена.
 
+**UI-итерация 15.11.2026 (не этап):** на `/tasks` переключатель «Только просроченные» сделан компактным
+(стандартные 44 px вместо растянутой полосы ~150 px). Поведение фильтра, API, подписи и зависимости
+не менялись; backend, схема БД и AGENTS/REQUIREMENTS/ARCHITECTURE не затронуты. Независимый review
+архитектора пройден без блокирующих замечаний; реализация, проверки и доставка — §37.
+
 ## 1. Область и история
 
 SchoolCRM остаётся системой IT-заявок, оборудования и поручений руководителя.
@@ -2814,3 +2819,82 @@ commit/push/deploy, и закрепить это в документации. П
   см. §34 и `docs/OPENCODE_WORKFLOW.md`.
 - Разделение OpenAI/MiniMax по контексту не измерялось: числовые обещания экономии не даются.
 - Stage 6 не разрешён и не начинается; ROADMAP, REQUIREMENTS и ARCHITECTURE не менялись.
+
+## 37. Компактный переключатель «Только просроченные» на /tasks — 15.11.2026
+
+**Небольшая UI-итерация по жалобе владельца. Не этап, не Stage 6.** Изменены только frontend: разметка
+одной подписи в `WorkTasksPage` и два локальных CSS-правила. Backend, API, схема БД, зависимости,
+AGENTS/REQUIREMENTS/ARCHITECTURE и локальный `opencode.jsonc` не менялись.
+
+### Причина
+
+`.task-filters label` — колоночный flex-контейнер (`display: flex; flex-direction: column`) с
+`align-items` по умолчанию `stretch`. Переключатель Ant Design — flex-элемент этой подписи, поэтому он
+растягивался по её ширине, то есть по ширине текста «Только просроченные» (~150 px), вместо
+собственной естественной ширины (`switchTrackMinWidth` = handleSize×2 + padding×4 = 44 px при токенах
+темы по умолчанию). Соседние `Select` (190 px) и `DatePicker` имели собственную ширину и не страдали.
+
+### Исправление (локальное)
+
+- `WorkTasksPage.tsx`: подписи переключателя добавлен класс `task-filter-switch`.
+- `styles.css`: `.task-filters .task-filter-switch { align-items: flex-start; }` — переключатель
+  занимает естественную ширину 44 px; `.task-filters .task-filter-switch .ant-switch { margin-bottom: 5px; }`
+  — вертикальное выравнивание по центру относительно соседних контролов высотой 32 px.
+
+Глобальных правил `.ant-switch` нет, панель фильтров в целом не переделывалась, поведение фильтра,
+запросы к API, подписи, доступное имя (`aria-label`), клавиатурное управление и область нажатия
+не менялись.
+
+### Фактически выполненные проверки (15.11.2026)
+
+| Проверка | Результат |
+|---|---|
+| `npx vitest run src/features/tasks` | **105 passed, 0 failed** (5 файлов: 100 прежних + 5 новых в `TaskFilterLayout.test.tsx`) |
+| `npm run typecheck` | Passed |
+| `npm run build` | Passed; JS 1466.04 kB / 453.91 kB gzip, прежнее предупреждение о размере чанка |
+| Измерение в реальном браузере на изолированной фиктивной фикстуре (headless Chrome) | Passed: после правки переключатель 44×22 px, контрольный замер без правки (align-items: stretch) — 149.97×22 px |
+| Соседние контролы и перенос на узком экране | Select 190 px, DatePicker 137 px без изменений; при ширине окна 320 px переключатель 44×22 px, `scrollWidth == clientWidth` |
+
+Новый `TaskFilterLayout.test.tsx` покрывает: наличие локального класса и подписи, переключение
+фильтра мышью и клавишей Space (параметр `overdueOnly` уходит на сервер), сброс фильтров и правило
+«правка остаётся локальной» (в `styles.css` нет глобальных правил для `.ant-switch`).
+
+Backend-наборы не перезапускались: код сервера, API и схема не менялись. In-app браузер OpenCode в
+сессии не подключался, поэтому измерения выполнены в headless Chrome на временной фикстуре с
+вымышленными данными и заглушенным транспортом (без БД и реальных учётных записей); временные файлы
+фикстуры удалены, в коммит не входят.
+
+### Доставка по AGENTS §16.1 — выполнена (15.11.2026)
+
+- **Review и разрешение:** архитектор просмотрел actual diff (2 изменённых frontend-файла и новый
+  тестовый файл); блокирующих замечаний нет. Разрешена доставка с allowlist из пяти файлов:
+  `frontend/src/features/tasks/components/WorkTasksPage.tsx`, `frontend/src/styles.css`,
+  `frontend/src/features/tasks/components/TaskFilterLayout.test.tsx`, `PROJECT_STATE.md`,
+  `NEXT_STEPS.md`. Локальный `opencode.jsonc` сохранён вне коммита и публикации.
+- **Ожидающие миграции:** read-only сверка 11 файлов миграций в исходниках с таблицей
+  `__EFMigrationsHistory` основной БД — полное совпадение, pending-миграций нет. Штатный CLI
+  `--migrate-database` **не выполнялся** (no-op не заявляется как выполненный), новая миграция не
+  создавалась, схема и данные не изменялись.
+- **Защищённый backup вне Git:** `~/.local/share/schoolcrm/backups/20261115-054845-before-tasks-switch-ui-2c02c7/schoolcrm.dump`
+  (354995 байт, каталог 0700 / файл 0600). `pg_restore --list` прочитал архив: 130 записей TOC,
+  формат CUSTOM. Полное восстановление не выполнялось.
+- **Обновление только web:** `docker compose up -d --no-deps --build --wait schoolcrm-web` — пересобран
+  только web-образ (штатная сборка внутри контейнера: `npm ci` + `npm run build`) и пересоздан только
+  web-контейнер: ID `f8ae461c64d6` → `5c0ed2f816be`, образ `sha256:565e8026…` → `sha256:70356369…`.
+  API (`6aac1ec896cc`) и PostgreSQL (`5d5d3793cacd`) не пересоздавались, время их запуска прежнее;
+  volumes `schoolcrm_postgres-data` и `schoolcrm_data-protection-keys` и их mounts не изменились.
+  Учётные записи и пользовательские данные не использовались, обращений к business-API не было.
+- **Health/HTTP/assets:** все три сервиса healthy; `node scripts/smoke.mjs` на 8080 — все проверки PASS
+  (live/ready, OpenAPI, анонимные endpoints и CSRF-отказ, 404/405, SPA fallback, включая `/tasks`).
+  Отдаваемые `index.html`, JS и CSS побайтно совпали с `frontend/dist` (sha256 `c9378d70…`, `6a16dc11…`,
+  `c695160a…`), в отдаваемом CSS присутствуют правила `.task-filter-switch{align-items:flex-start}` и
+  `.task-filter-switch .ant-switch{margin-bottom:5px}`.
+- **Git:** точечный `git add` строго по allowlist, `git diff --cached --check` и проверка списка
+  staged-файлов, локальный commit `fix: show compact overdue switch in tasks filters` и обычный
+  fast-forward push в `https://github.com/kartavy4/school-crm:main`; remote подтверждён `git ls-remote`.
+  Полный SHA приведён в финальном отчёте итерации — в документ он намеренно не вносится.
+
+### Ограничения
+
+- Ручная проверка владельцем на localhost:8080 не выполнялась и по AGENTS §16.1 не требуется.
+- Stage 5 завершён; Stage 6 не разрешён и не начинается.

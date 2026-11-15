@@ -50,7 +50,7 @@ function WorkTaskList({ scope }: { scope: TaskScope }) {
       options={Object.entries(taskPriorities).map(([value, label]) => ({ value, label }))} onChange={priority => filter({ priority })} /></label>
     <label>Дата с<DatePicker aria-label="Дата с" format="DD.MM.YYYY" onChange={date => filter({ dueFrom: date?.format('YYYY-MM-DD') })} /></label>
     <label>Дата по<DatePicker aria-label="Дата по" format="DD.MM.YYYY" onChange={date => filter({ dueTo: date?.format('YYYY-MM-DD') })} /></label>
-    <label>Только просроченные<Switch aria-label="Только просроченные" checked={params.overdueOnly ?? false} onChange={overdueOnly => filter({ overdueOnly })} /></label>
+    <label className="task-filter-switch">Только просроченные<Switch aria-label="Только просроченные" checked={params.overdueOnly ?? false} onChange={overdueOnly => filter({ overdueOnly })} /></label>
     <label>Сортировка<Select aria-label="Сортировка" value={params.sort ?? 'createdDesc'} options={[
       { value: 'createdDesc', label: 'Сначала новые' }, { value: 'urgency', label: 'По срочности' },
     ]} onChange={sort => filter({ sort })} /></label>
